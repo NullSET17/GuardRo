@@ -2,16 +2,33 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { DEMO_SAMPLES, DISCLAIMERS, BLOCKED_MESSAGE, resolveUiState } from "@/lib/mock-data";
+import { DEMO_SAMPLES, BLOCKED_MESSAGE, resolveUiState } from "@/lib/mock-data";
 import type { CustomerId, GovernanceSnapshot, Product, PurposeKey } from "@/types/domain";
-import { TopBar, type Language } from "./TopBar";
-import { StorefrontStrip } from "./StorefrontStrip";
-import { ConsentCards } from "./ConsentCards";
-import { ActionRightsBar } from "./ActionRightsBar";
-import { TelemetryTabs } from "./TelemetryTabs";
+import { ShopNavbar, type ShopTab } from "./ShopNavbar";
+import { ShopHomeView } from "./ShopHomeView";
+import { ShopOrdersView } from "./ShopOrdersView";
+import { PrivacySettingsView } from "./PrivacySettingsView";
 import { EmptyStatePanel, ErrorStatePanel, SkeletonLoadingPanel } from "./UiStateViews";
+import type { Language } from "./TopBar";
+
+const FOOTER_DISCLAIMER =
+  "Guidance tool only — does not certify legal compliance. Cannot remotely erase data copies already transferred to external third parties.";
+
+function nextDemoHash(prevHash: string, seed: string): string {
+  let h1 = 0x811c9dc5;
+  let h2 = 0x01000193;
+  const input = `${prevHash}|${seed}`;
+  for (let i = 0; i < input.length; i++) {
+    const ch = input.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 0x01000193);
+    h2 = Math.imul(h2 ^ (ch + i), 0x85ebca6b);
+  }
+  const part = (n: number) => (n >>> 0).toString(16).padStart(8, "0");
+  return `${part(h1)}${part(h2)}${part(h1 ^ h2)}${part(h1 + h2)}`.repeat(2);
+}
 
 export function WorkstationClient() {
+  const [activeTab, setActiveTab] = useState<ShopTab>("home");
   const [activeUserId, setActiveUserId] = useState<CustomerId>("user_402");
   const [language, setLanguage] = useState<Language>("en");
   const [snapshot, setSnapshot] = useState<GovernanceSnapshot | null>(DEMO_SAMPLES[0].snapshot);
@@ -32,46 +49,83 @@ export function WorkstationClient() {
     setIsLoading(true);
     setTimeout(() => {
       setSnapshot((prev) =>
-      prev
-        ? {
-            ...prev,
-            orders: [
-              {
-                id: prev.orders.length + 1,
-                orderNumber: `SB-${Math.floor(10000 + Math.random() * 90000)}`,
-                userId: prev.customer.id,
-                productSku: product.sku,
-                productName: product.name,
-                amountInr: product.priceInr,
-                createdAt: new Date().toISOString(),
-              },
-              ...prev.orders,
-            ],
-          }
-        : prev
-    );
+        prev
+          ? {
+              ...prev,
+              orders: [
+                {
+                  id: prev.orders.length + 1,
+                  orderNumber: `SB-${Math.floor(10000 + Math.random() * 90000)}`,
+                  userId: prev.customer.id,
+                  productSku: product.sku,
+                  productName: product.name,
+                  amountInr: product.priceInr,
+                  createdAt: new Date().toISOString(),
+                },
+                ...prev.orders,
+              ],
+            }
+          : prev,
+      );
       setIsLoading(false);
       toast.success(`Order placed: ${product.name} (₹${product.priceInr})`);
     }, 250);
   };
 
   const handleToggleConsent = (purpose: PurposeKey, nextGranted: boolean) => {
-    setSnapshot((prev) =>
-      prev
-        ? {
-            ...prev,
-            consents: prev.consents.map((c) =>
-              c.purpose === purpose ? { ...c, granted: nextGranted, updatedAt: new Date().toISOString() } : c
-            ),
-          }
-        : prev
-    );
-    toast.success(`${purpose} ${nextGranted ? "GRANTED" : "WITHDRAWN"}`);
+    setSnapshot((prev) => {
+      if (!prev) return prev;
+      const nowIso = new Date().toISOString();
+      const prevHash = prev.ledger.at(-1)?.currentHash ?? "0".repeat(64);
+      const eventType = nextGranted ? "GRANTED" : "WITHDRAWN";
+      return {
+        ...prev,
+        consents: prev.consents.map((c) =>
+          c.purpose === purpose ? { ...c, granted: nextGranted, updatedAt: nowIso } : c,
+        ),
+        ledger: [
+          ...prev.ledger,
+          {
+            id: prev.ledger.length + 1,
+            userId: prev.customer.id,
+            eventType,
+            purpose,
+            payloadText: JSON.stringify({ purpose, eventType }),
+            hashedAt: nowIso,
+            previousHash: prevHash,
+            currentHash: nextDemoHash(prevHash, `${prev.customer.id}|${purpose}|${eventType}|${nowIso}`),
+          },
+        ],
+      };
+    });
+    toast.success(`${purpose} ${nextGranted ? "ALLOWED" : "WITHDRAWN"}`);
   };
 
   const handleTestMarketingSms = () => {
     const smsConsent = snapshot?.consents.find((c) => c.purpose === "promotional_sms");
-    if (!smsConsent?.granted) {
+    const isErased = Boolean(snapshot?.customer.erasedAt);
+    if (!smsConsent?.granted || isErased) {
+      setSnapshot((prev) => {
+        if (!prev) return prev;
+        const nowIso = new Date().toISOString();
+        const prevHash = prev.ledger.at(-1)?.currentHash ?? "0".repeat(64);
+        return {
+          ...prev,
+          ledger: [
+            ...prev.ledger,
+            {
+              id: prev.ledger.length + 1,
+              userId: prev.customer.id,
+              eventType: "BLOCKED_ACTION",
+              purpose: "promotional_sms",
+              payloadText: JSON.stringify({ outcome: BLOCKED_MESSAGE }),
+              hashedAt: nowIso,
+              previousHash: prevHash,
+              currentHash: nextDemoHash(prevHash, `${prev.customer.id}|BLOCKED_ACTION|${nowIso}`),
+            },
+          ],
+        };
+      });
       toast.error(BLOCKED_MESSAGE);
       return;
     }
@@ -80,6 +134,7 @@ export function WorkstationClient() {
 
   const handleSimulateRetention = () => {
     toast.warning("1-Year Retention Expiry simulated — PII scheduled for anonymization");
+    handleEraseData();
   };
 
   const handleEraseData = () => {
@@ -92,69 +147,78 @@ export function WorkstationClient() {
               erasedAt: new Date().toISOString(),
               anonymizedLabel: `ANONYMIZED_${prev.customer.id.replace("user_", "")}`,
             },
+            consents: prev.consents.map((c) => ({ ...c, granted: false })),
             artifacts: prev.artifacts.map((a) => ({ ...a, deleted: true })),
           }
-        : prev
+        : prev,
     );
     toast.success("2-Layer Erasure complete — PII anonymized, orders preserved");
   };
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-7xl min-w-0 flex-col gap-5 px-4 py-4 sm:px-6 md:py-6">
-      <TopBar
+    <div className="flex min-h-dvh flex-col bg-surface-muted text-text-primary">
+      <ShopNavbar
+        activeTab={activeTab}
+        onSelectTab={setActiveTab}
         activeUserId={activeUserId}
-        onSelectUser={handleSelectUser}
+        activeUserName={snapshot?.customer.fullName ?? "Ananya Kulkarni"}
+        isErased={Boolean(snapshot?.customer.erasedAt)}
+        ordersCount={snapshot?.orders.length ?? 0}
         language={language}
         onToggleLanguage={setLanguage}
-        chainValid={snapshot?.chainValid ?? true}
+        onSelectUser={handleSelectUser}
         isLoading={isLoading}
-        isDemoFallback
       />
 
-      {uiState === "loading" && <SkeletonLoadingPanel />}
-      {uiState === "error" && (
-        <ErrorStatePanel
-          message={error ?? "Unable to load governance telemetry."}
-          onRetry={() => {
-            setError(null);
-            handleSelectUser(activeUserId);
-          }}
-        />
-      )}
-      {uiState === "empty" && <EmptyStatePanel onSelectUser={handleSelectUser} />}
-      {uiState === "populated" && snapshot && (
-        <div className="flex flex-col gap-5 lg:grid lg:grid-cols-12 lg:gap-6">
-          <div className="flex min-w-0 flex-col gap-4 lg:col-span-5">
-            <StorefrontStrip
-              language={language}
-              ordersCount={snapshot.orders.length}
-              isLoading={isLoading}
-              onQuickOrder={handleQuickOrder}
-            />
-            <ConsentCards
-              language={language}
-              consents={snapshot.consents}
-              isLoading={isLoading}
-              onToggleConsent={handleToggleConsent}
-            />
-            <ActionRightsBar
-              isLoading={isLoading}
-              isErased={Boolean(snapshot.customer.erasedAt)}
-              onTestMarketingSms={handleTestMarketingSms}
-              onSimulateRetention={handleSimulateRetention}
-              onEraseData={handleEraseData}
-            />
-          </div>
+      <main className="mx-auto flex w-full max-w-7xl min-w-0 flex-1 flex-col gap-6 px-4 py-6 sm:px-6 md:py-8">
+        {uiState === "loading" && <SkeletonLoadingPanel />}
+        {uiState === "error" && (
+          <ErrorStatePanel
+            message={error ?? "Unable to load store data."}
+            onRetry={() => {
+              setError(null);
+              handleSelectUser(activeUserId);
+            }}
+          />
+        )}
+        {uiState === "empty" && <EmptyStatePanel onSelectUser={handleSelectUser} />}
+        {uiState === "populated" && snapshot && (
+          <>
+            {activeTab === "home" && (
+              <ShopHomeView
+                language={language}
+                isLoading={isLoading}
+                isErased={Boolean(snapshot.customer.erasedAt)}
+                onQuickOrder={handleQuickOrder}
+                onOpenPrivacy={() => setActiveTab("privacy")}
+              />
+            )}
+            {activeTab === "orders" && (
+              <ShopOrdersView
+                snapshot={snapshot}
+                language={language}
+                onGoHome={() => setActiveTab("home")}
+              />
+            )}
+            {activeTab === "privacy" && (
+              <PrivacySettingsView
+                snapshot={snapshot}
+                language={language}
+                onToggleLanguage={setLanguage}
+                isLoading={isLoading}
+                onToggleConsent={handleToggleConsent}
+                onTestMarketing={handleTestMarketingSms}
+                onSimulateRetention={handleSimulateRetention}
+                onExecuteErasure={handleEraseData}
+              />
+            )}
+          </>
+        )}
+      </main>
 
-          <div className="min-w-0 lg:col-span-7">
-            <TelemetryTabs snapshot={snapshot} />
-          </div>
-        </div>
-      )}
-
-      <footer className="border-t border-border-subtle pt-3 text-xs text-text-secondary break-words">
-        {DISCLAIMERS.scopeLimitation}
+      <footer className="mx-auto w-full max-w-7xl border-t border-border-subtle px-4 py-4 text-xs text-text-secondary break-words sm:px-6">
+        {FOOTER_DISCLAIMER}
       </footer>
-    </main>
+    </div>
   );
 }

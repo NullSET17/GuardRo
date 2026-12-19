@@ -110,3 +110,7 @@
     }
   }
 }
+
+.bg-shopbharat-royal {
+  background: linear-gradient(135deg, #1e1042 0%, #3b1d8c 52%, #140b2e 100%);
+}

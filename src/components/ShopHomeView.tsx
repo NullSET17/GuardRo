@@ -1,0 +1,287 @@
+"use client";
+
+import { useState } from "react";
+import {
+  Coffee,
+  CupSoda,
+  Flame,
+  Search,
+  Shirt,
+  ShoppingCart,
+  ShieldCheck,
+  X,
+} from "lucide-react";
+import type { Product, ProductSku } from "@/types/domain";
+import type { Language } from "./TopBar";
+
+interface ShopCatalogItem {
+  displaySku: string;
+  orderSku: ProductSku;
+  name: string;
+  nameHi: string;
+  category: string;
+  categoryHi: string;
+  description: string;
+  descriptionHi: string;
+  priceInr: number;
+  icon: typeof Coffee;
+  accentBg: string;
+  accentText: string;
+  imageUrl: string;
+}
+
+const SHOP_CATALOG: readonly ShopCatalogItem[] = [
+  {
+    displaySku: "SB-COFFEE-499",
+    orderSku: "SB-COFFEE-499",
+    name: "Filter Coffee Kit",
+    nameHi: "फ़िल्टर कॉफ़ी किट",
+    category: "Kitchen",
+    categoryHi: "रसोई",
+    description: "Chikmagalur roast blend with brass South Indian decoction brewer.",
+    descriptionHi: "चिकमगलूर रोस्ट कॉफ़ी और पारंपरिक पीतल फ़िल्टर सेट।",
+    priceInr: 499,
+    icon: Coffee,
+    accentBg: "bg-[#f3ecff]",
+    accentText: "text-[#4c1d95]",
+    imageUrl: "https://placehold.co/480x360/png?text=Filter+Coffee+Kit",
+  },
+  {
+    displaySku: "SB-KURTA-1299",
+    orderSku: "SB-KURTA-1299",
+    name: "Handloom Cotton Kurta",
+    nameHi: "हथकरघा सूती कुर्ता",
+    category: "Apparel",
+    categoryHi: "परिधान",
+    description: "Breathable handspun cotton tailored for all-season everyday wear.",
+    descriptionHi: "हर मौसम के लिए आरामदायक शुद्ध हथकरघा सूती कुर्ता।",
+    priceInr: 1299,
+    icon: Shirt,
+    accentBg: "bg-[#eef2ff]",
+    accentText: "text-[#3730a3]",
+    imageUrl: "https://placehold.co/480x360/png?text=Handloom+Kurta",
+  },
+  {
+    displaySku: "SB-DIYA-799",
+    orderSku: "SB-DIYA-799",
+    name: "Brass Diya Set",
+    nameHi: "पीतल दीया सेट",
+    category: "Home Decor",
+    categoryHi: "गृह सज्जा",
+    description: "Set of 4 handcrafted Moradabad brass lamps for festive evenings.",
+    descriptionHi: "त्योहारों के लिए मुरादाबाद कारीगरों द्वारा निर्मित 4 पीतल के दीये।",
+    priceInr: 799,
+    icon: Flame,
+    accentBg: "bg-[#fef5e7]",
+    accentText: "text-[#b45309]",
+    imageUrl: "https://placehold.co/480x360/png?text=Brass+Diya+Set",
+  },
+  {
+    displaySku: "SB-CHAI-599",
+    orderSku: "SB-COFFEE-499",
+    name: "Terracotta Chai Set",
+    nameHi: "टेराकोटा चाय सेट",
+    category: "Ceramics",
+    categoryHi: "मिट्टी के बर्तन",
+    description: "Earthy kulhad-inspired cup and saucer set fired by Jaipur artisans.",
+    descriptionHi: "जयपुर कारीगरों द्वारा तैयार मिट्टी के पारंपरिक चाय कप और प्लेट।",
+    priceInr: 599,
+    icon: CupSoda,
+    accentBg: "bg-[#e6f7f4]",
+    accentText: "text-[#0f766e]",
+    imageUrl: "https://placehold.co/480x360/png?text=Terracotta+Chai+Set",
+  },
+];
+
+interface ShopHomeViewProps {
+  language: Language;
+  isLoading: boolean;
+  isErased: boolean;
+  onQuickOrder: (product: Product) => void;
+  onOpenPrivacy: () => void;
+}
+
+export function ShopHomeView({
+  language,
+  isLoading,
+  isErased,
+  onQuickOrder,
+  onOpenPrivacy,
+}: ShopHomeViewProps) {
+  const [query, setQuery] = useState("");
+
+  const trimmed = query.trim().toLowerCase();
+  const filteredProducts = SHOP_CATALOG.filter((item) => {
+    if (!trimmed) return true;
+    return (
+      item.name.toLowerCase().includes(trimmed) ||
+      item.nameHi.toLowerCase().includes(trimmed) ||
+      item.category.toLowerCase().includes(trimmed) ||
+      item.description.toLowerCase().includes(trimmed)
+    );
+  });
+
+  return (
+    <div className="flex flex-col gap-8">
+      {/* Centered Hero Banner */}
+      <section className="bg-shopbharat-royal overflow-hidden rounded-3xl px-5 py-12 text-center text-white shadow-[0_16px_48px_rgba(30,16,66,0.22)] sm:px-10 md:py-16">
+        <div className="mx-auto flex max-w-2xl flex-col items-center gap-4">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/12 px-3.5 py-1 text-xs font-semibold tracking-wide text-white/90 ring-1 ring-white/20">
+            <ShieldCheck className="h-3.5 w-3.5 text-[#5eead4]" />
+            {language === "hi"
+              ? "ग्राहक-प्रथम पारदर्शी डेटा नियंत्रण"
+              : "Privacy-first Indian D2C shopping"}
+          </span>
+
+          <h1 className="text-3xl font-bold tracking-tight text-white break-words sm:text-4xl md:text-5xl">
+            {language === "hi"
+              ? "दस्तकारी भारतीय उत्पाद, आपकी शर्तों पर"
+              : "Handcrafted Indian essentials, built on trust"}
+          </h1>
+
+          <p className="max-w-xl text-sm leading-relaxed text-white/80 sm:text-base">
+            {language === "hi"
+              ? "सीधे भारतीय कारीगरों से खरीदारी करें और गोपनीयता सेटिंग्स से अपनी सहमति कभी भी नियंत्रित करें।"
+              : "Shop direct from Indian makers with full control over your personal data, consent permissions, and order history."}
+          </p>
+
+          {/* Search Bar */}
+          <div className="mt-2 flex w-full max-w-lg items-center gap-2 rounded-2xl bg-white p-1.5 shadow-lg">
+            <Search className="ml-3 h-5 w-5 shrink-0 text-[#585b66]" />
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={
+                language === "hi"
+                  ? "कॉफ़ी, कुर्ता, दीया या चाय सेट खोजें..."
+                  : "Search Filter Coffee, Kurta, Brass Diya, Chai..."
+              }
+              aria-label="Search products"
+              className="min-h-11 w-full min-w-0 bg-transparent px-1 text-base text-[#1d1e20] placeholder:text-[#7c7f8a] focus:outline-none md:min-h-9 md:text-sm"
+            />
+            {query && (
+              <button
+                type="button"
+                aria-label="Clear search"
+                onClick={() => setQuery("")}
+                className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl text-[#585b66] hover:bg-[#f4f5ff] md:min-h-9 md:min-w-9"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={onOpenPrivacy}
+            className="mt-1 inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-white/85 underline-offset-4 hover:text-white hover:underline md:min-h-9"
+          >
+            <ShieldCheck className="h-4 w-4" />
+            <span>
+              {language === "hi"
+                ? "अपनी गोपनीयता सेटिंग्स देखें"
+                : "Manage your Privacy Settings"}
+            </span>
+          </button>
+        </div>
+      </section>
+
+      {/* 4-Card Product Grid */}
+      <section className="flex flex-col gap-4">
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <h2 className="text-xl font-bold tracking-tight text-brand-dark">
+              {language === "hi" ? "लोकप्रिय उत्पाद" : "Featured Collection"}
+            </h2>
+            <p className="text-sm text-text-secondary">
+              {language === "hi"
+                ? "एक क्लिक में ऑर्डर करें — सभी ऑर्डर आपके इतिहास में सुरक्षित रहते हैं।"
+                : "Instant 1-click orders. Your order records remain intact across privacy updates."}
+            </p>
+          </div>
+          <span className="font-mono text-xs font-medium text-text-secondary">
+            {filteredProducts.length} / {SHOP_CATALOG.length}{" "}
+            {language === "hi" ? "उत्पाद" : "items"}
+          </span>
+        </div>
+
+        {isErased && (
+          <div className="rounded-xl border border-accent-warning/40 bg-accent-warning-bg px-4 py-3 text-sm text-text-primary">
+            Personal data for this profile has been anonymized. Switch to another demo customer in
+            the top bar to place new orders, or check Orders to view retained history.
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {filteredProducts.map((item) => {
+            const Icon = item.icon;
+            return (
+              <article
+                key={item.displaySku}
+                className="flex min-w-0 flex-col justify-between overflow-hidden rounded-2xl border border-border-subtle bg-surface-base shadow-[0_4px_24px_rgba(47,28,106,0.05)] transition-all hover:-translate-y-0.5 hover:border-brand-primary/40 hover:shadow-[0_12px_32px_rgba(47,28,106,0.1)]"
+              >
+                <div className="flex flex-col">
+                  <div
+                    className={`flex h-40 items-center justify-center ${item.accentBg} border-b border-border-subtle`}
+                  >
+                    <Icon className={`h-16 w-16 ${item.accentText}`} strokeWidth={1.5} />
+                  </div>
+                  <div className="flex flex-col gap-2 p-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="rounded-md bg-brand-soft px-2 py-0.5 text-xs font-semibold text-brand-dark">
+                        {language === "hi" ? item.categoryHi : item.category}
+                      </span>
+                      <span className="font-mono text-[11px] text-text-secondary">
+                        {item.displaySku}
+                      </span>
+                    </div>
+                    <h3 className="text-base font-bold text-brand-dark break-words">
+                      {language === "hi" ? item.nameHi : item.name}
+                    </h3>
+                    <p className="text-sm leading-snug text-text-secondary break-words">
+                      {language === "hi" ? item.descriptionHi : item.description}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-3 border-t border-border-subtle bg-surface-muted/60 px-4 py-3">
+                  <span className="font-mono text-lg font-bold text-brand-dark">
+                    ₹{item.priceInr.toLocaleString("en-IN")}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={isLoading || isErased}
+                    onClick={() =>
+                      onQuickOrder({
+                        sku: item.orderSku,
+                        name: item.name,
+                        nameHi: item.nameHi,
+                        priceInr: item.priceInr,
+                        imageUrl: item.imageUrl,
+                      })
+                    }
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-brand-primary px-4 text-sm font-semibold text-white transition-colors hover:bg-brand-primary-hover focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 md:min-h-9"
+                  >
+                    <ShoppingCart className="h-4 w-4 shrink-0" />
+                    <span>{language === "hi" ? "अभी खरीदें" : "Buy Now"}</span>
+                  </button>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+
+        {filteredProducts.length === 0 && (
+          <div className="rounded-2xl border border-dashed border-border-subtle bg-surface-base p-8 text-center">
+            <p className="text-sm font-medium text-text-secondary">
+              {language === "hi"
+                ? "कोई उत्पाद नहीं मिला। कृपया दूसरी खोज आज़माएँ।"
+                : "No products match your search. Try clearing the filter."}
+            </p>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
