@@ -2,9 +2,11 @@
 
 import { useState } from "react";
 import { Copy, Check, Download, Database, HardDrive } from "lucide-react";
+import { motion, useReducedMotion } from "framer-motion";
 import { toast } from "sonner";
 import { DISCLAIMERS } from "@/lib/mock-data";
 import type { GovernanceSnapshot } from "@/types/domain";
+import { ExportControls } from "./ExportControls";
 
 interface TelemetryTabsProps {
   snapshot: GovernanceSnapshot;
@@ -12,6 +14,7 @@ interface TelemetryTabsProps {
 
 export function TelemetryTabs({ snapshot }: TelemetryTabsProps) {
   const [activeTab, setActiveTab] = useState<"ledger" | "lineage">("ledger");
+  const shouldReduceMotion = useReducedMotion();
 
   const copyHash = async (hash: string) => {
     try {
@@ -45,8 +48,48 @@ export function TelemetryTabs({ snapshot }: TelemetryTabsProps) {
     toast.success("Erasure Certificate downloaded");
   };
 
+  const markdownReport = [
+    `# GuardRO Governance Report — ${snapshot.customer.id} (${snapshot.customer.fullName})`,
+    `- Chain Verified: ${snapshot.chainValid ? "VERIFIED" : "BROKEN"}`,
+    `- Intact Orders (Layer 1 Postgres): ${snapshot.orders.length}`,
+    `- Storage Artifacts (Layer 2): ${snapshot.artifacts.length}`,
+    "",
+    "## SHA-256 Hash Ledger",
+    ...snapshot.ledger.map(
+      (e) => `- \`${e.eventType}\` (${e.purpose ?? "system"}): \`${e.previousHash}\` -> \`${e.currentHash}\``
+    ),
+    "",
+    `> ${DISCLAIMERS.guidanceOnly}`,
+    `> ${DISCLAIMERS.scopeLimitation}`,
+  ].join("\n");
+
+  const jsonReport: Record<string, unknown> = {
+    customerId: snapshot.customer.id,
+    fullName: snapshot.customer.fullName,
+    chainValid: snapshot.chainValid,
+    lineage: snapshot.lineage,
+    ordersCount: snapshot.orders.length,
+    ledger: snapshot.ledger.map((e) => ({
+      eventType: e.eventType,
+      purpose: e.purpose,
+      previousHash: e.previousHash,
+      currentHash: e.currentHash,
+    })),
+    disclaimers: [DISCLAIMERS.guidanceOnly, DISCLAIMERS.scopeLimitation],
+  };
+
   return (
     <section className="flex min-w-0 flex-col gap-4 rounded-2xl border border-border-subtle bg-surface-base p-4 shadow-[0_4px_24px_rgba(47,28,106,0.06)]">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle pb-3">
+        <span className="font-mono text-xs font-semibold text-brand-dark">
+          {snapshot.customer.id} · Governance Telemetry
+        </span>
+        <ExportControls
+          filenameBase={`guardro-report-${snapshot.customer.id}`}
+          markdownContent={markdownReport}
+          jsonPayload={jsonReport}
+        />
+      </div>
       {/* Two-Tab Switcher Only */}
       <div
         role="tablist"
@@ -82,7 +125,13 @@ export function TelemetryTabs({ snapshot }: TelemetryTabsProps) {
       </div>
 
       {activeTab === "ledger" ? (
-        <div className="flex flex-col gap-2.5">
+        <motion.div
+          key="ledger"
+          initial={shouldReduceMotion ? false : { opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.18 }}
+          className="flex flex-col gap-2.5"
+        >
           <div className="flex items-center justify-between text-xs text-text-secondary">
             <span>Append-only SHA-256 chain ({snapshot.ledger.length} events)</span>
             <span className="font-mono">previous_hash → current_hash</span>
@@ -129,9 +178,15 @@ export function TelemetryTabs({ snapshot }: TelemetryTabsProps) {
               );
             })}
           </ol>
-        </div>
+        </motion.div>
       ) : (
-        <div className="flex flex-col gap-3">
+        <motion.div
+          key="lineage"
+          initial={shouldReduceMotion ? false : { opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.18 }}
+          className="flex flex-col gap-3"
+        >
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="rounded-xl border border-border-subtle bg-brand-soft/60 p-3.5">
               <div className="flex items-center gap-2 text-sm font-bold text-brand-dark">
@@ -196,7 +251,7 @@ export function TelemetryTabs({ snapshot }: TelemetryTabsProps) {
             <Download className="h-4 w-4 shrink-0" />
             <span>Download Signed Erasure Certificate (JSON)</span>
           </button>
-        </div>
+        </motion.div>
       )}
     </section>
   );
