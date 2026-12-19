@@ -1,0 +1,247 @@
+import type {
+  BreachIncident,
+  ConsentPurpose,
+  CustomerId,
+  GovernanceSnapshot,
+  LedgerEntry,
+  LedgerEventType,
+  MarketingActionResult,
+  Product,
+  PurposeKey,
+} from "@/types/domain";
+
+/**
+ * OWNER: Person C (UI reads from here). Stage Demo Fallback data used by Person B when the
+ * network/API is unavailable. Ledger hashes below are REAL SHA-256 links computed with the exact
+ * algorithm in src/lib/server/hash-chain.ts — verifyChain() returns valid for every sample.
+ * Contains NO real personal data.
+ */
+
+export const DISCLAIMERS = {
+  guidanceOnly: "Guidance tool only — does not certify legal compliance.",
+  scopeLimitation:
+    "Scope limitation: Cannot remotely erase data copies already transferred to external third parties prior to revocation.",
+} as const;
+
+export const BLOCKED_MESSAGE = "403 Blocked by GuardRO Middleware";
+
+export const PRODUCTS: readonly Product[] = [
+  {
+    sku: "SB-COFFEE-499",
+    name: "Filter Coffee Kit",
+    nameHi: "फ़िल्टर कॉफ़ी किट",
+    priceInr: 499,
+    imageUrl: "https://placehold.co/480x360/png?text=Filter+Coffee+Kit",
+  },
+  {
+    sku: "SB-KURTA-1299",
+    name: "Handloom Cotton Kurta",
+    nameHi: "हथकरघा सूती कुर्ता",
+    priceInr: 1299,
+    imageUrl: "https://placehold.co/480x360/png?text=Handloom+Kurta",
+  },
+  {
+    sku: "SB-DIYA-799",
+    name: "Brass Diya Set",
+    nameHi: "पीतल दीया सेट",
+    priceInr: 799,
+    imageUrl: "https://placehold.co/480x360/png?text=Brass+Diya+Set",
+  },
+];
+
+export const CONSENT_PURPOSES: readonly ConsentPurpose[] = [
+  {
+    key: "promotional_sms",
+    fields: ["phone"],
+    title: { en: "Promotional SMS", hi: "प्रचार एसएमएस" },
+    plainLanguage: {
+      en: "We use your phone number only to text you offers. Turn this off any time — orders still work.",
+      hi: "हम आपका फ़ोन नंबर केवल ऑफ़र भेजने के लिए उपयोग करते हैं। इसे कभी भी बंद करें — ऑर्डर फिर भी चलते रहेंगे।",
+    },
+  },
+  {
+    key: "order_delivery",
+    fields: ["email", "address"],
+    title: { en: "Order Delivery & Invoices", hi: "ऑर्डर डिलीवरी और चालान" },
+    plainLanguage: {
+      en: "We use your email and address only to deliver your orders and send invoices.",
+      hi: "हम आपका ईमेल और पता केवल आपके ऑर्डर पहुँचाने और चालान भेजने के लिए उपयोग करते हैं।",
+    },
+  },
+  {
+    key: "click_analytics",
+    fields: ["analytics_events"],
+    title: { en: "Click Analytics", hi: "क्लिक एनालिटिक्स" },
+    plainLanguage: {
+      en: "We record which buttons you click to improve the store. No ads, no selling.",
+      hi: "स्टोर बेहतर बनाने के लिए हम रिकॉर्ड करते हैं कि आप कौन से बटन दबाते हैं। कोई विज्ञापन नहीं, कोई बिक्री नहीं।",
+    },
+  },
+];
+
+const GENESIS = "0".repeat(64);
+
+function entry(
+  id: number,
+  userId: CustomerId,
+  eventType: LedgerEventType,
+  purpose: PurposeKey,
+  payloadText: string,
+  hashedAt: string,
+  previousHash: string,
+  currentHash: string,
+): LedgerEntry {
+  return { id, userId, eventType, purpose, payloadText, hashedAt, previousHash, currentHash };
+}
+
+const P_DELIVERY = '{"fields":["email","address"],"via":"consent_card"}';
+const P_SMS = '{"fields":["phone"],"via":"consent_card"}';
+const P_ANALYTICS = '{"fields":["analytics_events"],"via":"consent_card"}';
+const P_BLOCKED = '{"action":"marketing_sms","outcome":"403 Blocked by GuardRO Middleware"}';
+
+const H = {
+  a1: "d31f0f9815d51c00278c7a95d1546643c2285381a8a00a049a4020ce8b6fd351",
+  a2: "cdfa6e4faf6c84c2d9f7c73069aba0ddd18ba3be989977334080757e5d49ad8a",
+  a3: "6a7e98db3b58ff0f8c50fd27cbe5a71ac6eb4332dab927f316b7d27e1d1cc458",
+  a4: "e4fc7abf5f866f0d54da14c27d3fb6871cd2b2ad3531e02bdfdc9e8294463185",
+  b1: "e6d93c23e545e6b1c1e5f5fae63d16d2ed221c78a623a321765c2ce79f3c68e3",
+  b2: "e450ef8ac040d9ea93673da820c153fb86ddbe1aed22ad4c78bd94888da6d3e0",
+  b3: "e656dd53d9b77762ad6dd7227410d184038cf65827c8b6c5274b9aff9560d326",
+  c1: "be9f918ae6483aeb0269be4679433cd312c2fcc8a0482d571f65dcc7cad35d7b",
+  c2: "5bc4df1c09d56a0aed6795c0560b977b0a23de0d0cca491621d8d754fb5f3aec",
+} as const;
+
+export interface DemoSample {
+  id: CustomerId;
+  /** Chip label (Empty state shows 3 clickable demo chips). */
+  label: string;
+  snapshot: GovernanceSnapshot;
+  fallbackMarketing: MarketingActionResult;
+}
+
+export const DEMO_SAMPLES: readonly DemoSample[] = [
+  {
+    id: "user_402",
+    label: "user_402 — Ananya Kulkarni",
+    snapshot: {
+      customer: {
+        id: "user_402",
+        displayName: "Ananya Kulkarni",
+        maskedEmail: "an****@example.in",
+        maskedPhone: "+91 98•••••210",
+        city: "Pune",
+        isAnonymized: false,
+        retentionExpiresAt: "2027-12-01T09:00:00.000Z",
+      },
+      consents: [
+        { purpose: "promotional_sms", granted: false, updatedAt: "2026-12-10T14:30:00.000Z" },
+        { purpose: "order_delivery", granted: true, updatedAt: "2026-12-01T09:00:00.000Z" },
+        { purpose: "click_analytics", granted: false, updatedAt: "2026-12-01T09:00:00.000Z" },
+      ],
+      ledger: [
+        entry(1, "user_402", "GRANTED", "order_delivery", P_DELIVERY, "2026-12-01T09:00:00.000Z", GENESIS, H.a1),
+        entry(2, "user_402", "GRANTED", "promotional_sms", P_SMS, "2026-12-01T09:00:05.000Z", H.a1, H.a2),
+        entry(3, "user_402", "WITHDRAWN", "promotional_sms", P_SMS, "2026-12-10T14:30:00.000Z", H.a2, H.a3),
+        entry(4, "user_402", "BLOCKED_ACTION", "promotional_sms", P_BLOCKED, "2026-12-10T14:31:12.000Z", H.a3, H.a4),
+      ],
+      chainValid: true,
+      lineage: {
+        layer1Postgres: "present",
+        layer2Storage: "present",
+        storageObjectCount: 3,
+        activityCacheRows: 12,
+        intactOrdersCount: 2,
+      },
+      activeOrdersCount: 2,
+    },
+    fallbackMarketing: { allowed: false, message: BLOCKED_MESSAGE, ledgerEntry: null },
+  },
+  {
+    id: "user_108",
+    label: "user_108 — Rohan Verma",
+    snapshot: {
+      customer: {
+        id: "user_108",
+        displayName: "Rohan Verma",
+        maskedEmail: "ro****@example.in",
+        maskedPhone: "+91 99•••••108",
+        city: "Lucknow",
+        isAnonymized: false,
+        retentionExpiresAt: "2027-11-20T11:00:00.000Z",
+      },
+      consents: [
+        { purpose: "promotional_sms", granted: true, updatedAt: "2026-11-20T11:00:04.000Z" },
+        { purpose: "order_delivery", granted: true, updatedAt: "2026-11-20T11:00:00.000Z" },
+        { purpose: "click_analytics", granted: true, updatedAt: "2026-11-20T11:00:09.000Z" },
+      ],
+      ledger: [
+        entry(5, "user_108", "GRANTED", "order_delivery", P_DELIVERY, "2026-11-20T11:00:00.000Z", GENESIS, H.b1),
+        entry(6, "user_108", "GRANTED", "promotional_sms", P_SMS, "2026-11-20T11:00:04.000Z", H.b1, H.b2),
+        entry(7, "user_108", "GRANTED", "click_analytics", P_ANALYTICS, "2026-11-20T11:00:09.000Z", H.b2, H.b3),
+      ],
+      chainValid: true,
+      lineage: {
+        layer1Postgres: "present",
+        layer2Storage: "present",
+        storageObjectCount: 5,
+        activityCacheRows: 21,
+        intactOrdersCount: 1,
+      },
+      activeOrdersCount: 1,
+    },
+    fallbackMarketing: { allowed: true, message: "Simulated SMS queued (consent: GRANTED)", ledgerEntry: null },
+  },
+  {
+    id: "user_315",
+    label: "user_315 — Meera Nair",
+    snapshot: {
+      customer: {
+        id: "user_315",
+        displayName: "Meera Nair",
+        maskedEmail: "me****@example.in",
+        maskedPhone: null,
+        city: "Kochi",
+        isAnonymized: false,
+        retentionExpiresAt: "2027-10-05T08:15:00.000Z",
+      },
+      consents: [
+        { purpose: "promotional_sms", granted: false, updatedAt: "2026-10-05T08:15:00.000Z" },
+        { purpose: "order_delivery", granted: true, updatedAt: "2026-10-05T08:15:00.000Z" },
+        { purpose: "click_analytics", granted: false, updatedAt: "2026-10-06T19:45:00.000Z" },
+      ],
+      ledger: [
+        entry(8, "user_315", "GRANTED", "order_delivery", P_DELIVERY, "2026-10-05T08:15:00.000Z", GENESIS, H.c1),
+        entry(9, "user_315", "WITHDRAWN", "click_analytics", P_ANALYTICS, "2026-10-06T19:45:00.000Z", H.c1, H.c2),
+      ],
+      chainValid: true,
+      lineage: {
+        layer1Postgres: "present",
+        layer2Storage: "present",
+        storageObjectCount: 1,
+        activityCacheRows: 4,
+        intactOrdersCount: 3,
+      },
+      activeOrdersCount: 3,
+    },
+    fallbackMarketing: { allowed: false, message: BLOCKED_MESSAGE, ledgerEntry: null },
+  },
+];
+
+/** Verified deterministic fallback for POST /api/breach/simulate (used when Gemini is unavailable). */
+export const FALLBACK_INCIDENT: BreachIncident = {
+  id: "INC-DEMO-0001",
+  scenario: "bulk_export",
+  rule: "Bulk Read > 50 user rows",
+  rowsRead: 187,
+  exposedUserIds: ["user_402", "user_108", "user_315"],
+  exposedCustomerCount: 187,
+  exposedFields: ["email", "phone", "address"],
+  severity: "high",
+  detectedAt: "2026-12-15T22:04:31.000Z",
+  userAlert:
+    "We detected an unusual bulk download of customer records at ShopBharat. Your email, phone number and delivery address may have been viewed. Your payment details were not part of this data. Please be careful with calls or messages asking for OTPs. Guidance tool only — does not certify legal compliance.",
+  regulatorDraft:
+    "DRAFT — Personal Data Breach Intimation\nData Fiduciary: ShopBharat (demo)\nDetected: 2026-12-15 22:04 UTC by GuardRO rule 'Bulk Read > 50 user rows'\nNature: Unauthorized bulk read/export of 187 customer rows\nPersonal data categories: email, phone, address\nAffected Data Principals: 187\nContainment: offending credential revoked; export endpoint rate-limited\nNotification to Data Principals: plain-language alert prepared\nScope limitation: Cannot remotely erase data copies already transferred to external third parties prior to revocation.\nGuidance tool only — does not certify legal compliance.",
+  source: "fallback",
+  latencyMs: 0,
+};
