@@ -145,9 +145,9 @@ export function ShopHomeView({
               : "Shop direct from Indian makers with full control over your personal data, consent permissions, and order history."}
           </p>
 
-          {/* Search Bar */}
-          <div className="mt-2 flex w-full max-w-lg items-center gap-2 rounded-2xl bg-white p-1.5 shadow-lg">
-            <Search className="ml-3 h-5 w-5 shrink-0 text-[#585b66]" />
+          {/* Frosted Glass Pill Search Bar (matching atmospheric violet-indigo reference) */}
+          <div className="mt-3 flex w-full max-w-xl items-center gap-2 rounded-full border border-white/25 bg-white/10 p-1.5 shadow-[0_8px_32px_rgba(12,6,28,0.35)] backdrop-blur-md">
+            <Search className="ml-3 h-5 w-5 shrink-0 text-white/80" />
             <input
               type="text"
               value={query}
@@ -158,18 +158,25 @@ export function ShopHomeView({
                   : "Search Filter Coffee, Kurta, Brass Diya, Chai..."
               }
               aria-label="Search products"
-              className="min-h-11 w-full min-w-0 bg-transparent px-1 text-base text-[#1d1e20] placeholder:text-[#7c7f8a] focus:outline-none md:min-h-9 md:text-sm"
+              className="min-h-11 w-full min-w-0 bg-transparent px-1 text-base text-white placeholder:text-white/60 focus:outline-none md:min-h-9 md:text-sm"
             />
             {query && (
               <button
                 type="button"
                 aria-label="Clear search"
                 onClick={() => setQuery("")}
-                className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl text-[#585b66] hover:bg-[#f4f5ff] md:min-h-9 md:min-w-9"
+                className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full text-white/80 hover:bg-white/15 hover:text-white md:min-h-9 md:min-w-9"
               >
                 <X className="h-4 w-4" />
               </button>
             )}
+            <button
+              type="button"
+              onClick={() => setQuery((prev) => prev.trim())}
+              className="inline-flex min-h-11 shrink-0 items-center rounded-full bg-white px-5 text-sm font-semibold text-[#1e1042] shadow-sm transition-colors hover:bg-white/90 md:min-h-9"
+            >
+              {language === "hi" ? "खोजें" : "Search"}
+            </button>
           </div>
 
           <button

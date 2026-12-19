@@ -1,18 +1,16 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
 import {
-  ChevronDown,
   Home,
   Languages,
+  LogOut,
   Package,
   ShieldAlert,
   ShieldCheck,
   ShoppingBag,
   User,
 } from "lucide-react";
-import { DEMO_SAMPLES } from "@/lib/mock-data";
 import type { CustomerId } from "@/types/domain";
 import type { Language } from "./TopBar";
 
@@ -27,7 +25,7 @@ interface ShopNavbarProps {
   ordersCount: number;
   language: Language;
   onToggleLanguage: (lang: Language) => void;
-  onSelectUser: (userId: CustomerId) => void;
+  onSwitchUser: () => void;
   isLoading: boolean;
 }
 
@@ -40,11 +38,9 @@ export function ShopNavbar({
   ordersCount,
   language,
   onToggleLanguage,
-  onSelectUser,
+  onSwitchUser,
   isLoading,
 }: ShopNavbarProps) {
-  const [menuOpen, setMenuOpen] = useState(false);
-
   const navItems: { id: ShopTab; label: string; icon: typeof Home; badge?: number }[] = [
     { id: "home", label: language === "hi" ? "होम" : "Home", icon: Home },
     {
@@ -59,6 +55,10 @@ export function ShopNavbar({
       icon: ShieldCheck,
     },
   ];
+
+  const badgeLabel = isErased
+    ? `ANONYMIZED_${activeUserId.replace("user_", "")}`
+    : `${activeUserName} • ${activeUserId}`;
 
   return (
     <header className="bg-shopbharat-royal sticky top-0 z-30 w-full border-b border-white/10 text-white shadow-[0_8px_32px_rgba(20,11,46,0.28)]">
@@ -84,7 +84,7 @@ export function ShopNavbar({
         <nav
           role="tablist"
           aria-label="ShopBharat navigation"
-          className="order-3 flex w-full flex-wrap items-center gap-1 rounded-xl bg-white/10 p-1 ring-1 ring-white/15 md:order-2 md:w-auto"
+          className="order-3 flex w-full flex-wrap items-center gap-1 rounded-xl bg-white/10 p-1 ring-1 ring-white/15 backdrop-blur-md md:order-2 md:w-auto"
         >
           {navItems.map((item) => {
             const Icon = item.icon;
@@ -118,68 +118,29 @@ export function ShopNavbar({
           })}
         </nav>
 
-        {/* Right: Customer Switcher, EN/HI Toggle & Breach Console Link */}
+        {/* Right: Active Customer Badge + Switch User + EN/HI + Breach Console */}
         <div className="order-2 flex flex-wrap items-center gap-2 md:order-3">
-          <div className="relative">
+          <div className="inline-flex min-h-11 items-center gap-2 rounded-full bg-white/10 pl-3 pr-1 text-sm text-white ring-1 ring-white/20 backdrop-blur-md md:min-h-9">
+            <User className="h-4 w-4 shrink-0 text-white/80" />
+            <span className="max-w-[170px] truncate text-xs font-semibold sm:text-sm">
+              {badgeLabel}
+            </span>
             <button
               type="button"
               disabled={isLoading}
-              aria-expanded={menuOpen}
-              aria-haspopup="listbox"
-              onClick={() => setMenuOpen((prev) => !prev)}
-              className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white/10 px-3 text-sm font-medium text-white ring-1 ring-white/20 transition-colors hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:outline-none disabled:opacity-50 md:min-h-9"
+              onClick={onSwitchUser}
+              className="inline-flex min-h-9 items-center gap-1 rounded-full bg-white/15 px-2.5 text-xs font-semibold text-white transition-colors hover:bg-white/25 focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:outline-none disabled:opacity-50 md:min-h-7"
             >
-              <User className="h-4 w-4 shrink-0 text-white/80" />
-              <span className="max-w-[140px] truncate">
-                {isErased ? `ANONYMIZED_${activeUserId.replace("user_", "")}` : activeUserName}
-              </span>
-              <span className="hidden font-mono text-xs text-white/70 sm:inline">
-                • {activeUserId}
-              </span>
-              <ChevronDown className="h-3.5 w-3.5 shrink-0 text-white/75" />
+              <LogOut className="h-3.5 w-3.5 shrink-0" />
+              <span>Switch User</span>
             </button>
-
-            {menuOpen && (
-              <div
-                role="listbox"
-                aria-label="Switch active customer"
-                className="absolute right-0 mt-2 w-64 rounded-xl border border-border-subtle bg-white p-1.5 text-text-primary shadow-xl"
-              >
-                <p className="px-2.5 py-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-text-secondary">
-                  Demo Customers
-                </p>
-                {DEMO_SAMPLES.map((sample) => {
-                  const selected = sample.id === activeUserId;
-                  return (
-                    <button
-                      key={sample.id}
-                      type="button"
-                      role="option"
-                      aria-selected={selected}
-                      onClick={() => {
-                        onSelectUser(sample.id);
-                        setMenuOpen(false);
-                      }}
-                      className={`flex min-h-11 w-full items-center justify-between gap-2 rounded-lg px-2.5 text-left text-sm transition-colors md:min-h-9 ${
-                        selected
-                          ? "bg-brand-lilac font-semibold text-brand-dark"
-                          : "text-text-primary hover:bg-brand-soft"
-                      }`}
-                    >
-                      <span className="truncate">{sample.snapshot.customer.fullName}</span>
-                      <span className="font-mono text-xs text-text-secondary">{sample.id}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
           </div>
 
           <button
             type="button"
             disabled={isLoading}
             onClick={() => onToggleLanguage(language === "en" ? "hi" : "en")}
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-white/10 px-3 text-sm font-semibold text-white ring-1 ring-white/20 transition-colors hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:outline-none disabled:opacity-50 md:min-h-9"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-white/10 px-3 text-sm font-semibold text-white ring-1 ring-white/20 backdrop-blur-md transition-colors hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:outline-none disabled:opacity-50 md:min-h-9"
           >
             <Languages className="h-4 w-4 shrink-0" />
             <span>{language === "en" ? "EN / हिन्दी" : "हिन्दी / EN"}</span>
@@ -187,7 +148,7 @@ export function ShopNavbar({
 
           <Link
             href="/incidents"
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-white/25 px-3 text-sm font-medium text-white/90 transition-colors hover:bg-white/15 hover:text-white focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:outline-none md:min-h-9"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-white/25 bg-white/5 px-3 text-sm font-medium text-white/90 backdrop-blur-md transition-colors hover:bg-white/15 hover:text-white focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:outline-none md:min-h-9"
           >
             <ShieldAlert className="h-4 w-4 shrink-0" />
             <span className="hidden sm:inline">Breach Console</span>

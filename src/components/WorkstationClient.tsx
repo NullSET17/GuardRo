@@ -4,6 +4,11 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { DEMO_SAMPLES, BLOCKED_MESSAGE, resolveUiState } from "@/lib/mock-data";
 import type { CustomerId, GovernanceSnapshot, Product, PurposeKey } from "@/types/domain";
+import { DemoLoginStep } from "./DemoLoginStep";
+import {
+  PrivacyOnboardingStep,
+  type OnboardingChoices,
+} from "./PrivacyOnboardingStep";
 import { ShopNavbar, type ShopTab } from "./ShopNavbar";
 import { ShopHomeView } from "./ShopHomeView";
 import { ShopOrdersView } from "./ShopOrdersView";
@@ -28,6 +33,8 @@ function nextDemoHash(prevHash: string, seed: string): string {
 }
 
 export function WorkstationClient() {
+  // 3-step journey: 1 = Fast Demo Login, 2 = Privacy Policy & Terms, 3 = ShopBharat Storefront
+  const [step, setStep] = useState<1 | 2 | 3>(1);
   const [activeTab, setActiveTab] = useState<ShopTab>("home");
   const [activeUserId, setActiveUserId] = useState<CustomerId>("user_402");
   const [language, setLanguage] = useState<Language>("en");
@@ -43,6 +50,12 @@ export function WorkstationClient() {
     setActiveUserId(userId);
     setSnapshot(found.snapshot);
     toast.info(`Switched to ${found.snapshot.customer.fullName} (${userId})`);
+  };
+
+  const handleDemoLogin = (userId: CustomerId) => {
+    handleSelectUser(userId);
+    setActiveTab("home");
+    setStep(2);
   };
 
   const handleQuickOrder = (product: Product) => {
@@ -72,7 +85,7 @@ export function WorkstationClient() {
     }, 250);
   };
 
-  const handleToggleConsent = (purpose: PurposeKey, nextGranted: boolean) => {
+  const handleToggleConsent = (purpose: PurposeKey, nextGranted: boolean, silent = false) => {
     setSnapshot((prev) => {
       if (!prev) return prev;
       const nowIso = new Date().toISOString();
@@ -98,7 +111,18 @@ export function WorkstationClient() {
         ],
       };
     });
-    toast.success(`${purpose} ${nextGranted ? "ALLOWED" : "WITHDRAWN"}`);
+    if (!silent) {
+      toast.success(`${purpose} ${nextGranted ? "ALLOWED" : "WITHDRAWN"}`);
+    }
+  };
+
+  const handleConfirmOnboarding = (choices: OnboardingChoices) => {
+    handleToggleConsent("order_delivery", choices.order_delivery, true);
+    handleToggleConsent("promotional_sms", choices.promotional_sms, true);
+    handleToggleConsent("click_analytics", choices.click_analytics, true);
+    setActiveTab("home");
+    setStep(3);
+    toast.success("Privacy choices recorded to the SHA-256 audit chain");
   };
 
   const handleTestMarketingSms = () => {
@@ -155,6 +179,29 @@ export function WorkstationClient() {
     toast.success("2-Layer Erasure complete — PII anonymized, orders preserved");
   };
 
+  if (step === 1) {
+    return (
+      <DemoLoginStep
+        language={language}
+        onToggleLanguage={setLanguage}
+        onSelectDemoUser={handleDemoLogin}
+      />
+    );
+  }
+
+  if (step === 2) {
+    return (
+      <PrivacyOnboardingStep
+        userId={activeUserId}
+        userName={snapshot?.customer.fullName ?? "Ananya Kulkarni"}
+        language={language}
+        onToggleLanguage={setLanguage}
+        onBack={() => setStep(1)}
+        onConfirm={handleConfirmOnboarding}
+      />
+    );
+  }
+
   return (
     <div className="flex min-h-dvh flex-col bg-surface-muted text-text-primary">
       <ShopNavbar
@@ -166,7 +213,7 @@ export function WorkstationClient() {
         ordersCount={snapshot?.orders.length ?? 0}
         language={language}
         onToggleLanguage={setLanguage}
-        onSelectUser={handleSelectUser}
+        onSwitchUser={() => setStep(1)}
         isLoading={isLoading}
       />
 
@@ -181,7 +228,7 @@ export function WorkstationClient() {
             }}
           />
         )}
-        {uiState === "empty" && <EmptyStatePanel onSelectUser={handleSelectUser} />}
+        {uiState === "empty" && <EmptyStatePanel onSelectUser={handleDemoLogin} />}
         {uiState === "populated" && snapshot && (
           <>
             {activeTab === "home" && (
@@ -206,7 +253,7 @@ export function WorkstationClient() {
                 language={language}
                 onToggleLanguage={setLanguage}
                 isLoading={isLoading}
-                onToggleConsent={handleToggleConsent}
+                onToggleConsent={(purpose, next) => handleToggleConsent(purpose, next)}
                 onTestMarketing={handleTestMarketingSms}
                 onSimulateRetention={handleSimulateRetention}
                 onExecuteErasure={handleEraseData}

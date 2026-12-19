@@ -112,5 +112,10 @@
 }
 
 .bg-shopbharat-royal {
-  background: linear-gradient(135deg, #1e1042 0%, #3b1d8c 52%, #140b2e 100%);
+  background-color: #160c36;
+  background-image:
+    radial-gradient(ellipse 68% 58% at 50% 98%, rgba(103, 61, 230, 0.72) 0%, rgba(76, 29, 149, 0.34) 45%, transparent 78%),
+    radial-gradient(ellipse 42% 72% at 96% 42%, rgba(109, 56, 234, 0.65) 0%, rgba(59, 29, 140, 0.28) 48%, transparent 76%),
+    radial-gradient(ellipse 48% 56% at 8% 12%, rgba(59, 29, 140, 0.48) 0%, transparent 68%),
+    linear-gradient(135deg, #1e1042 0%, #2a1368 42%, #3b1d8c 74%, #140b2e 100%);
 }
