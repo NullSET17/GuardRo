@@ -41,6 +41,8 @@ export interface ConsentState {
   updatedAt: string;
 }
 
+export type ConsentRecord = ConsentState;
+
 export interface LedgerEntry {
   id: number;
   userId: CustomerId;
@@ -56,11 +58,30 @@ export interface LedgerEntry {
 export interface MaskedCustomer {
   id: CustomerId;
   displayName: string;
+  fullName: string;
   maskedEmail: string | null;
   maskedPhone: string | null;
   city: string | null;
   isAnonymized: boolean;
+  erasedAt?: string | null;
+  anonymizedLabel?: string | null;
   retentionExpiresAt: string | null;
+}
+
+export interface SnapshotOrderItem {
+  id: number;
+  orderNumber: string;
+  userId: CustomerId;
+  productSku: ProductSku;
+  productName: string;
+  amountInr: number;
+  createdAt: string;
+}
+
+export interface StorageArtifact {
+  id: string;
+  path: string;
+  deleted: boolean;
 }
 
 export type LayerStatus = "present" | "wiped" | "unavailable";
@@ -80,6 +101,8 @@ export interface GovernanceSnapshot {
   chainValid: boolean;
   lineage: LineageStatus;
   activeOrdersCount: number;
+  orders: SnapshotOrderItem[];
+  artifacts: StorageArtifact[];
 }
 
 export interface OrderRecord {
@@ -129,7 +152,7 @@ export interface RetentionResult {
   certificate: ErasureCertificate | null;
 }
 
-export type BreachScenario = "bulk_export" | "field_scrape";
+export type BreachScenario = "bulk_export" | "field_scrape" | "unauthorized_scrape";
 
 export interface BreachIncident {
   id: string;
