@@ -245,3 +245,16 @@ export const FALLBACK_INCIDENT: BreachIncident = {
   source: "fallback",
   latencyMs: 0,
 };
+
+export type UiState = "empty" | "loading" | "populated" | "error";
+
+export function resolveUiState(params: {
+  isLoading: boolean;
+  error: string | null;
+  hasData: boolean;
+}): UiState {
+  if (params.isLoading) return "loading";
+  if (params.error) return "error";
+  if (!params.hasData) return "empty";
+  return "populated";
+}
