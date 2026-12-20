@@ -1,43 +1,25 @@
 @import "tailwindcss";
 
-/* OWNER: Person C. Dark/light polarity is synced with <html className="dark"> in layout.tsx. */
+/* OWNER: Person C. Light polarity synced with <html> and <Toaster theme="light"> in layout.tsx. */
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* ---- Semantic tokens (shadcn/ui style). 60% canvas / 30% surfaces / 10% single accent. ---- */
+/* ---- Hostinger-Inspired Semantic Tokens (60% Neutral / 30% Brand Violet-Indigo / 10% High-Contrast Accents) ---- */
 :root {
-  --background: oklch(0.985 0.003 250);
-  --foreground: oklch(0.2 0.02 260);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.2 0.02 260);
-  --muted: oklch(0.95 0.005 250);
-  --muted-foreground: oklch(0.45 0.02 260);
-  --border: oklch(0.88 0.01 250);
-  --input: oklch(0.88 0.01 250);
-  --ring: oklch(0.62 0.17 155);
-  --primary: oklch(0.55 0.17 155);
-  --primary-foreground: oklch(0.99 0 0);
-  --destructive: oklch(0.58 0.22 27);
-  --destructive-foreground: oklch(0.99 0 0);
-  --success: oklch(0.6 0.15 155);
-  --warning: oklch(0.75 0.15 75);
-}
-
-.dark {
-  --background: oklch(0.16 0.01 260);
-  --foreground: oklch(0.96 0.005 250);
-  --card: oklch(0.205 0.012 260);
-  --card-foreground: oklch(0.96 0.005 250);
-  --muted: oklch(0.25 0.012 260);
-  --muted-foreground: oklch(0.72 0.015 255);
-  --border: oklch(0.32 0.015 260);
-  --input: oklch(0.32 0.015 260);
-  --ring: oklch(0.78 0.17 155);
-  --primary: oklch(0.8 0.17 155);
-  --primary-foreground: oklch(0.18 0.02 160);
-  --destructive: oklch(0.65 0.22 27);
-  --destructive-foreground: oklch(0.99 0 0);
-  --success: oklch(0.78 0.16 155);
-  --warning: oklch(0.82 0.15 80);
+  --background: #f8f9fd;
+  --foreground: #1d1e20;
+  --card: #ffffff;
+  --card-foreground: #1d1e20;
+  --muted: #f4f5ff;
+  --muted-foreground: #585b66;
+  --border: #e4e6f2;
+  --input: #e4e6f2;
+  --ring: #673de6;
+  --primary: #673de6;
+  --primary-foreground: #ffffff;
+  --destructive: #d63163;
+  --destructive-foreground: #ffffff;
+  --success: #00b090;
+  --warning: #f59e0b;
 }
 
 @theme inline {
@@ -58,15 +40,42 @@
   --color-warning: var(--warning);
 }
 
-/* ---- Custom Tailwind v4 keyframes MUST be registered inside @theme (ui-ux-pro-max rule). ---- */
+/* ---- Hostinger-Inspired @theme Tokens & Custom Tailwind v4 Keyframes ---- */
 @theme {
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Noto Sans Devanagari", sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Consolas, monospace;
+  --color-brand-primary: #673de6;
+  --color-brand-primary-hover: #5025d1;
+  --color-brand-dark: #2f1c6a;
+  --color-brand-soft: #f4f5ff;
+  --color-brand-lilac: #ebe4ff;
+  --color-surface-base: #ffffff;
+  --color-surface-muted: #f8f9fd;
+  --color-border-subtle: #e4e6f2;
+  --color-accent-success: #00b090;
+  --color-accent-success-bg: #e6f7f4;
+  --color-accent-danger: #d63163;
+  --color-accent-danger-bg: #fcebf0;
+  --color-accent-warning: #f59e0b;
+  --color-accent-warning-bg: #fef5e7;
+  --color-text-primary: #1d1e20;
+  --color-text-secondary: #585b66;
 
+  --font-sans: var(--font-plus-jakarta), "Plus Jakarta Sans", "Noto Sans", "Noto Sans Devanagari", system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --animate-pulse-subtle: pulse-subtle 2.4s ease-in-out infinite;
+  --animate-slide-up: slide-up 0.25s ease-out;
   --animate-shimmer: shimmer 1.6s linear infinite;
   --animate-fade-in-up: fade-in-up 0.35s ease-out both;
   --animate-pulse-ring: pulse-ring 1.8s ease-out infinite;
 
+  @keyframes pulse-subtle {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.65; }
+  }
+  @keyframes slide-up {
+    0% { opacity: 0; transform: translateY(6px); }
+    100% { opacity: 1; transform: translateY(0); }
+  }
   @keyframes shimmer {
     0% { background-position: -200% 0; }
     100% { background-position: 200% 0; }
@@ -76,23 +85,22 @@
     100% { opacity: 1; transform: translateY(0); }
   }
   @keyframes pulse-ring {
-    0% { box-shadow: 0 0 0 0 color-mix(in oklch, var(--primary) 55%, transparent); }
+    0% { box-shadow: 0 0 0 0 color-mix(in srgb, #673de6 45%, transparent); }
     100% { box-shadow: 0 0 0 10px transparent; }
   }
 }
 
 @layer base {
   * {
-    border-color: var(--border);
+    border-color: var(--color-border-subtle);
   }
   html {
-    color-scheme: light dark;
+    color-scheme: light;
   }
   body {
     font-family: var(--font-sans);
-    /* Subtle canvas texture (60% dominant canvas). */
-    background-image: radial-gradient(color-mix(in oklch, var(--foreground) 6%, transparent) 1px, transparent 1px);
-    background-size: 22px 22px;
+    background-color: var(--color-surface-muted);
+    color: var(--color-text-primary);
   }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {
@@ -101,4 +109,13 @@
       transition-duration: 0.01ms !important;
     }
   }
+}
+
+.bg-shopbharat-royal {
+  background-color: #160c36;
+  background-image:
+    radial-gradient(ellipse 68% 58% at 50% 98%, rgba(103, 61, 230, 0.72) 0%, rgba(76, 29, 149, 0.34) 45%, transparent 78%),
+    radial-gradient(ellipse 42% 72% at 96% 42%, rgba(109, 56, 234, 0.65) 0%, rgba(59, 29, 140, 0.28) 48%, transparent 76%),
+    radial-gradient(ellipse 48% 56% at 8% 12%, rgba(59, 29, 140, 0.48) 0%, transparent 68%),
+    linear-gradient(135deg, #1e1042 0%, #2a1368 42%, #3b1d8c 74%, #140b2e 100%);
 }

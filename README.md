@@ -1,6 +1,6 @@
-# GuardRO × ShopBharat — Real-Time Privacy Governance Middleware
+# GuardRO × NammaCart — Team NULLSET
 
-> **Drop-in real-time privacy governance middleware & split-plane compliance workstation**, demoed live inside **ShopBharat** (an Indian D2C online store featuring judging customer `user_402` — Ananya Kulkarni, alongside `user_108` — Rohan Verma and `user_315` — Meera Nair).
+Drop-in real-time privacy governance middleware & split-plane compliance workstation, demoed on the NammaCart Indian D2C store.
 
 > **Guidance tool only — does not certify legal compliance.**
 >

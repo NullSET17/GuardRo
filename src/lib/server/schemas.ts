@@ -56,3 +56,4 @@ export const breachNarrativeSchema = z.object({
   severity: z.enum(["low", "medium", "high", "critical"]),
 });
 export type BreachNarrative = z.infer<typeof breachNarrativeSchema>;
+

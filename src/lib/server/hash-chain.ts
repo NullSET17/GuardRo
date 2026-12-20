@@ -72,3 +72,4 @@ export function verifyCertificateSignature(canonicalPayload: string, signature: 
   const b = Buffer.from(signature, "hex");
   return a.length === b.length && timingSafeEqual(a, b);
 }
+

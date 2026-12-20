@@ -145,3 +145,4 @@ revoke all on function public.guardro_erase_user(text) from public, anon, authen
 insert into storage.buckets (id, name, public)
 values ('user-artifacts', 'user-artifacts', false)
 on conflict (id) do nothing;
+

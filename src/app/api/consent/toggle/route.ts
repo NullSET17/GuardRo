@@ -25,6 +25,33 @@ const ConsentToggleSchema = z
   })
   .strict();
 
+const PURPOSE_DEFAULTS: Readonly<
+  Record<string, { fieldKey: string; plainTitle: string; plainDescription: string; hindiSummary: string }>
+> = {
+  marketing_sms: {
+    fieldKey: "phone",
+    plainTitle: "Promotional SMS",
+    plainDescription:
+      "We use your phone number only to send promotional offers. Turning this off never blocks orders.",
+    hindiSummary:
+      "हम आपका फ़ोन नंबर केवल प्रचार ऑफ़र भेजने के लिए उपयोग करते हैं। इसे बंद करने पर ऑर्डर प्रभावित नहीं होंगे।",
+  },
+  order_fulfillment: {
+    fieldKey: "email, address",
+    plainTitle: "Order Delivery & Invoices",
+    plainDescription: "We use your email and address only to deliver your orders and send invoices.",
+    hindiSummary: "हम आपका ईमेल और पता केवल आपके ऑर्डर पहुँचाने और चालान भेजने के लिए उपयोग करते हैं।",
+  },
+  behavioral_analytics: {
+    fieldKey: "analytics_events",
+    plainTitle: "Click Analytics",
+    plainDescription:
+      "We record which store actions you click to improve NammaCart. No ads, no data selling.",
+    hindiSummary:
+      "स्टोर अनुभव बेहतर बनाने के लिए हम आपके क्लिक रिकॉर्ड करते हैं। कोई विज्ञापन नहीं, कोई डेटा बिक्री नहीं।",
+  },
+};
+
 export async function POST(request: Request) {
   const ip = getClientIp(request);
   const rl = checkRateLimit(ip, 15, 60_000);
@@ -60,19 +87,35 @@ export async function POST(request: Request) {
       if (!userRow) return fail(404, "Customer not found.");
       if (userRow.erased_at !== null) return fail(409, "Customer data already erased.");
 
+      const defaults = PURPOSE_DEFAULTS[purposeCode] ?? {
+        fieldKey: "personal_data",
+        plainTitle: purposeCode,
+        plainDescription: `Data permission for ${purposeCode}.`,
+        hindiSummary: `${purposeCode} के लिए डेटा अनुमति।`,
+      };
+
       const { data: updatedRow, error: updateErr } = await db
         .from("consents")
-        .update({ granted, updated_at: nowIso })
-        .eq("user_id", userId)
-        .eq("purpose_code", purposeCode)
+        .upsert(
+          {
+            user_id: userId,
+            purpose_code: purposeCode,
+            field_key: defaults.fieldKey,
+            plain_title: defaults.plainTitle,
+            plain_description: defaults.plainDescription,
+            hindi_summary: defaults.hindiSummary,
+            granted,
+            updated_at: nowIso,
+          },
+          { onConflict: "user_id,purpose_code" },
+        )
         .select("*")
-        .maybeSingle();
+        .single();
 
-      if (updateErr) {
-        logServerError("consent-toggle:update", updateErr);
+      if (updateErr || !updatedRow) {
+        logServerError("consent-toggle:upsert", updateErr ?? "empty row");
         return fail(500, "Internal error.");
       }
-      if (!updatedRow) return fail(404, "Consent purpose not found.");
 
       const logEntry = await appendConsentHashLog(db, { userId, purposeCode, action });
 
@@ -110,3 +153,4 @@ export async function POST(request: Request) {
     return fail(500, "Internal error.");
   }
 }
+

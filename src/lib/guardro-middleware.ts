@@ -4,6 +4,7 @@ import { createHash, randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { getResponderAlertEmails, sendGmailNotification } from "@/lib/server/email";
 import { canonicalJson, signCertificate } from "@/lib/server/hash-chain";
 import { fail, getClientIp, logServerError, readJsonBody } from "@/lib/server/security";
 import { getSupabaseAdmin, STORAGE_BUCKET } from "@/lib/server/supabase";
@@ -40,11 +41,30 @@ export interface ConsentHashLogEntry {
   persisted: boolean;
 }
 
+export interface DataUsageReceipt {
+  fieldsAccessed: string[];
+  purpose: string;
+  notifiedEmail: string;
+  timestamp: string;
+  auditLogRef: string;
+  emailSent: boolean;
+  telegramSent: boolean;
+  guidanceNotice: string;
+}
+
+export interface EmitUsageReceiptOptions {
+  purposeLabel: string;
+  fieldsAccessed: string[];
+  recipientEmail?: string | null;
+  auditLogRef?: string;
+}
+
 export interface GuardROHandlerContext {
   request: Request;
   userId: string;
   body: Record<string, unknown>;
   ip: string;
+  emitUsageReceipt: (options: EmitUsageReceiptOptions) => Promise<DataUsageReceipt>;
 }
 
 export interface BulkReadAnomalyInput {
@@ -301,7 +321,7 @@ function createInitialDemoStore(): DemoStoreState {
       {
         id: "user_402",
         fullName: "Ananya Kulkarni",
-        email: "ananya.kulkarni@example.in",
+        email: "vinayss8147@gmail.com",
         phone: "+91 99999 12402",
         address: "42 Indiranagar 2nd Stage, Bengaluru, KA 560038",
         retentionExpiresAt: plus180,
@@ -314,7 +334,7 @@ function createInitialDemoStore(): DemoStoreState {
       {
         id: "user_108",
         fullName: "Rohan Verma",
-        email: "rohan.verma@example.in",
+        email: "ramogh38@gmail.com",
         phone: "+91 99999 12108",
         address: "14 Koramangala 4th Block, Bengaluru, KA 560034",
         retentionExpiresAt: plus180,
@@ -327,7 +347,7 @@ function createInitialDemoStore(): DemoStoreState {
       {
         id: "user_315",
         fullName: "Meera Nair",
-        email: "meera.nair@example.in",
+        email: "vinayakumarkulageri@gmail.com",
         phone: "+91 99999 12315",
         address: "88 Jayanagar 3rd Block, Bengaluru, KA 560011",
         retentionExpiresAt: minus1,
@@ -586,6 +606,164 @@ export async function appendConsentHashLog(
   return appendDemoHashLog(input.userId, input.purposeCode, input.action);
 }
 
+/* ------------------ Real-Time Data Usage Receipt Helper ----------------- */
+
+const TELEGRAM_RECEIPT_TIMEOUT_MS = 5_500;
+
+async function sendTelegramUsageAlert(text: string): Promise<boolean> {
+  const botToken = process.env.TELEGRAM_BOT_TOKEN?.trim();
+  const chatId = process.env.TELEGRAM_CHAT_ID?.trim();
+  if (!botToken || !chatId) return false;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TELEGRAM_RECEIPT_TIMEOUT_MS);
+  try {
+    const res = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ chat_id: chatId, text }),
+      signal: controller.signal,
+      cache: "no-store",
+    });
+    if (!res.ok) {
+      logServerError("usage-receipt:telegram", `HTTP ${res.status}`);
+      return false;
+    }
+    return true;
+  } catch (err) {
+    const timedOut = err instanceof Error && err.name === "AbortError";
+    logServerError("usage-receipt:telegram", timedOut ? "timeout" : "request failed");
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Emits a Real-Time Data Usage Transparency Receipt via Gmail/SMTP and Telegram
+ * whenever NammaCart accesses personal data, naming exact fields, purpose, timestamp,
+ * and the latest SHA-256 audit hash reference.
+ */
+export async function emitDataUsageReceipt(options: {
+  userId: string;
+  purposeCode: PurposeCode;
+  purposeLabel: string;
+  fieldsAccessed: string[];
+  recipientEmail?: string | null;
+  auditLogRef?: string;
+}): Promise<DataUsageReceipt> {
+  const timestamp = new Date().toISOString();
+  const db = getSupabaseAdmin();
+
+  let targetEmail = options.recipientEmail?.trim() || "";
+  let auditLogRef = options.auditLogRef?.trim() || "";
+
+  if (db) {
+    const [userRes, logRes] = await Promise.all([
+      !targetEmail
+        ? db.from("users").select("email, erased_at").eq("id", options.userId).maybeSingle()
+        : Promise.resolve({ data: null }),
+      !auditLogRef
+        ? db
+            .from("consent_hash_logs")
+            .select("current_hash")
+            .eq("user_id", options.userId)
+            .order("created_at", { ascending: false })
+            .limit(1)
+            .maybeSingle()
+        : Promise.resolve({ data: null }),
+    ]);
+
+    if (
+      !targetEmail &&
+      userRes.data &&
+      userRes.data.erased_at === null &&
+      typeof userRes.data.email === "string"
+    ) {
+      targetEmail = userRes.data.email.trim();
+    }
+    if (!auditLogRef && logRes.data && typeof logRes.data.current_hash === "string") {
+      auditLogRef = logRes.data.current_hash;
+    }
+  } else {
+    const store = getDemoStore();
+    if (!targetEmail) {
+      const demoUser = store.users.get(options.userId);
+      if (demoUser && !demoUser.erasedAt && demoUser.email) {
+        targetEmail = demoUser.email.trim();
+      }
+    }
+    if (!auditLogRef) {
+      const latestLog = store.hashLogs.filter((l) => l.userId === options.userId).at(-1);
+      if (latestLog?.currentHash) auditLogRef = latestLog.currentHash;
+    }
+  }
+
+  if (!targetEmail) {
+    targetEmail = getResponderAlertEmails()[0] ?? "unconfigured";
+  }
+  if (!auditLogRef) {
+    auditLogRef = GENESIS_HASH;
+  }
+
+  const fieldsList = options.fieldsAccessed.join(", ");
+  const subject = `GuardRO Data Usage Alert: NammaCart accessed your ${fieldsList}`;
+  const body = [
+    `GuardRO Real-Time Data Usage Receipt`,
+    ``,
+    `Account: ${options.userId}`,
+    `Data Fields Accessed: ${fieldsList}`,
+    `Purpose: ${options.purposeLabel} (${options.purposeCode})`,
+    `Timestamp (UTC): ${timestamp}`,
+    `SHA-256 Audit Log Reference: ${auditLogRef}`,
+    ``,
+    `You are in control: you can review or withdraw consent for this purpose anytime inside NammaCart Privacy Settings.`,
+    ``,
+    GUIDANCE_ONLY_NOTICE,
+  ].join("\n");
+
+  const [emailResult, telegramSent] = await Promise.all([
+    targetEmail !== "unconfigured"
+      ? sendGmailNotification({ to: targetEmail, subject, text: body })
+      : Promise.resolve({ sent: false, recipientEmail: null, recipients: [] }),
+    sendTelegramUsageAlert(`${subject}\nPurpose: ${options.purposeLabel}\nAccount: ${options.userId}\nSHA-256 Ref: ${auditLogRef.slice(0, 16)}…`),
+  ]);
+
+  const receipt: DataUsageReceipt = {
+    fieldsAccessed: options.fieldsAccessed,
+    purpose: options.purposeLabel,
+    notifiedEmail: emailResult.recipientEmail ?? targetEmail,
+    timestamp,
+    auditLogRef,
+    emailSent: emailResult.sent,
+    telegramSent,
+    guidanceNotice: GUIDANCE_ONLY_NOTICE,
+  };
+
+  // Record transparency receipt in Layer 2 activity_cache (non-blocking best effort).
+  if (db) {
+    try {
+      await db.from("activity_cache").insert({
+        user_id: options.userId,
+        event_type: "DATA_USAGE_NOTIFIED",
+        payload: receipt as unknown as Record<string, unknown>,
+      });
+    } catch (err) {
+      logServerError("usage-receipt:cache-insert", err);
+    }
+  } else {
+    getDemoStore().activityCache.push({
+      id: randomUUID(),
+      userId: options.userId,
+      eventType: "DATA_USAGE_NOTIFIED",
+      payload: receipt as unknown as Record<string, unknown>,
+      createdAt: timestamp,
+    });
+  }
+
+  return receipt;
+}
+
 /* ------------------------- Enforcement Wrapper -------------------------- */
 
 /**
@@ -675,6 +853,15 @@ export function withGuardRO(
         userId,
         body: rawBody as Record<string, unknown>,
         ip,
+        emitUsageReceipt: (opts) =>
+          emitDataUsageReceipt({
+            userId,
+            purposeCode,
+            purposeLabel: opts.purposeLabel,
+            fieldsAccessed: opts.fieldsAccessed,
+            recipientEmail: opts.recipientEmail,
+            auditLogRef: opts.auditLogRef,
+          }),
       });
     } catch (err) {
       logServerError("guardro-middleware:wrapper", err);
@@ -976,3 +1163,4 @@ export function detectBulkReadAnomaly(input: BulkReadAnomalyInput): BulkReadAnom
     detectedAt: new Date().toISOString(),
   };
 }
+

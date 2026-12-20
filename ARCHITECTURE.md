@@ -1,7 +1,7 @@
 # ARCHITECTURE.md — GuardRO Living API, Data-Flow & Supabase Schema Contract
 
 > **Owner: Person A (Team Lead & Backend Architect).**
-> This is the single source of truth for every route, payload, middleware signature, data flow, Supabase table, and invariant for **GuardRO** embedded into **ShopBharat** (an Indian D2C online shopping store modeled on the hackathon seed domain, featuring judging customer `user_402` — Ananya Kulkarni, plus demo customers `user_108` — Rohan Verma and `user_315` — Meera Nair).
+> This is the single source of truth for every route, payload, middleware signature, data flow, Supabase table, and invariant for **GuardRO** embedded into **NammaCart** (an Indian D2C online shopping store modeled on the hackathon seed domain, featuring judging customer `user_402` — Ananya Kulkarni, plus demo customers `user_108` — Rohan Verma and `user_315` — Meera Nair).
 > Person B mirrors these contracts in `src/types/**` and `src/lib/api-client.ts`; Person C consumes them via `src/lib/mock-data.ts` and UI components. Change **this file first**, then code.
 > **Version:** `v0.2.0` · **Last updated:** 2026-12-20
 
@@ -10,7 +10,7 @@
 ## 1. System Overview & Locked 2-Page Scope
 
 - **Scope lock:** **Strictly 2 pages only — `/` and `/incidents`.** No login walls, no authentication gates, and no separate cart/checkout pages.
-- **Host domain:** **ShopBharat** (Indian D2C online shopping store) embedded directly inside `/` so judges experience a realistic storefront *and* real-time **GuardRO** privacy governance on one screen.
+- **Host domain:** **NammaCart** (Indian D2C online shopping store) embedded directly inside `/` so judges experience a realistic storefront *and* real-time **GuardRO** privacy governance on one screen.
 - **Demo customers:**
   - `user_402` — **Ananya Kulkarni** (primary judging customer; anonymizes to `ANONYMIZED_402`)
   - `user_108` — **Rohan Verma** (demo customer; anonymizes to `ANONYMIZED_108`)
@@ -47,16 +47,16 @@ flowchart LR
 
 ## 2. Confirmed 2-Page Interface & Data-Flow Blueprint
 
-### Page 1: `/` — GuardRO Split Workstation (ShopBharat Storefront & Governance Hub)
+### Page 1: `/` — GuardRO Split Workstation (NammaCart Storefront & Governance Hub)
 
 - **Top Telemetry & Disclaimer Bar:**
-  - **ShopBharat × GuardRO** brand header.
+  - **NammaCart × GuardRO** brand header.
   - Active customer switcher defaulting to `user_402` (**Ananya Kulkarni**), plus **3 clickable demo chips** sourced from `src/lib/mock-data.ts` (`user_402`, `user_108`, `user_315`). Switching calls `GET /api/governance/[userId]` (with `AbortController` cancellation and Stage Demo Fallback).
   - **`English` / `हिन्दी`** language toggle affecting all purpose consent cards and Web Speech API voice readout (`en-IN` / `hi-IN`).
   - `font-mono` live **SHA-256 hash-chain verification badge** reflecting `chainVerified` (`true` -> verified, `false` -> broken link alert).
   - Persistent **Guidance-Only disclaimer banner:** *"Guidance tool only — does not certify legal compliance"*
-- **Left Pane (`lg:col-span-5` — Interactive ShopBharat Store & GuardRO Consent Controls):**
-  - **Compact ShopBharat Storefront Strip:** 3 Indian D2C product cards with a 1-click **"Quick Order"** button (`POST /api/orders/quick`, writing a live order row to Layer 1 Postgres `orders` and an analytics/invoice artifact to Layer 2 Storage `user-artifacts` + `activity_cache`) and a live **active orders count badge** (`orders.length`).
+- **Left Pane (`lg:col-span-5` — Interactive NammaCart Store & GuardRO Consent Controls):**
+  - **Compact NammaCart Storefront Strip:** 3 Indian D2C product cards with a 1-click **"Quick Order"** button (`POST /api/orders/quick`, writing a live order row to Layer 1 Postgres `orders` and an analytics/invoice artifact to Layer 2 Storage `user-artifacts` + `activity_cache`) and a live **active orders count badge** (`orders.length`).
   - **Point-by-Point Purpose Consent Cards:** Bilingual (`English` / `हिन्दी`) plain-language cards mapping each personal field directly to its single purpose (no bundled consent), each with **Web Speech API voice readout** (`speechSynthesis`, feature-detected) and an **instant toggle** (`POST /api/consent/toggle`):
     - `phone` -> `marketing_sms` (*Promotional SMS*)
     - `email, address` -> `order_fulfillment` (*Order Delivery & Invoices*)
@@ -69,7 +69,7 @@ flowchart LR
   - **Tab 1 — Tamper-Evident Hash Ledger:** Real-time append-only stream of `GRANTED`, `WITHDRAWN`, and `BLOCKED_ACTION` events displaying `previous_hash` -> `current_hash` (`SHA-256`) links with one-click copy + `sonner` toast.
   - **Tab 2 — 2-Layer Data Lineage & Erasure Proof:** Live status of **Layer 1** (Supabase Postgres relational tables) and **Layer 2** (Supabase Storage bucket `user-artifacts` + `activity_cache`), intact non-personal `orders` count after PII anonymization (`ANONYMIZED_402`), and downloadable signed **Erasure Certificate** (explicitly disclosing third-party storage scope limitations).
 
-#### Fixed ShopBharat Product Catalog
+#### Fixed NammaCart Product Catalog
 
 | `productId` | `productTitle` | Hindi Label | `amountInr` (₹) |
 |---|---|---|---|
@@ -471,7 +471,7 @@ const quickOrderSchema = z.object({
   "amountInr": 499
 }
 ```
-- **Behavior:** Validate `productId` and `amountInr` against the server-side ShopBharat catalog when strict pricing applies. Reject with `409` if `users.erased_at` is non-null. Insert order into `orders`, insert event row into `activity_cache`, upload/update `{userId}/session-analytics.json` (and invoice metadata) in bucket `user-artifacts`, then recount Layer 2 artifacts.
+- **Behavior:** Validate `productId` and `amountInr` against the server-side NammaCart catalog when strict pricing applies. Reject with `409` if `users.erased_at` is non-null. Insert order into `orders`, insert event row into `activity_cache`, upload/update `{userId}/session-analytics.json` (and invoice metadata) in bucket `user-artifacts`, then recount Layer 2 artifacts.
 - **Response `200 OK` (`ApiResponse<{ order: OrderRecord; layer2Status: Layer2Status }>`):**
 ```json
 {
@@ -754,7 +754,7 @@ const breachSimulateSchema = z.object({
       "anomalyType": "BULK_USER_EXPORT",
       "exposedUsersCount": 500,
       "exposedFields": ["email", "phone", "address"],
-      "userPlainAlert": "We detected an unusual bulk export affecting 500 ShopBharat accounts, including yours (user_402). Email, phone number, and delivery address may have been viewed. No payment details were exposed. Guidance tool only — does not certify legal compliance.",
+      "userPlainAlert": "We detected an unusual bulk export affecting 500 NammaCart accounts, including yours (user_402). Email, phone number, and delivery address may have been viewed. No payment details were exposed. Guidance tool only — does not certify legal compliance.",
       "regulatorReportDraft": "Guidance Draft — Not Legal Certification\nIncident: INC-GRO-2041 (BULK_USER_EXPORT)\nSeverity: CRITICAL\nAffected Records: 500 (includes user_402)\nExposed Fields: email, phone, address\nScope limitation: Cannot remotely erase data copies already transferred to external third parties prior to revocation.\nGuidance only — not legal compliance certification.",
       "createdAt": "2026-12-20T02:42:40.000Z"
     }
@@ -839,7 +839,7 @@ export async function POST(request: Request) {
 | Version | Date | Change | By |
 |---|---|---|---|
 | `v0.1.0` | 2026-12-20 | Initial draft contract, schema, routes, and hash-chain notes | Person A |
-| `v0.2.0` | 2026-12-20 | Locked complete ShopBharat × GuardRO 2-page blueprint, exact 2-layer Supabase SQL schemas (`users`, `orders`, `consents`, `consent_hash_logs`, `erasure_certificates`, `breach_incidents`, `activity_cache`, `user-artifacts`), `withGuardRO("marketing_sms", handler)` middleware, exact v0.2.0 API request/response JSON contracts, `sha256(userId\|purposeCode\|action\|previousHash\|timestamp)` chain formula, and mandatory disclaimers | Person A |
+| `v0.2.0` | 2026-12-20 | Locked complete NammaCart × GuardRO 2-page blueprint, exact 2-layer Supabase SQL schemas (`users`, `orders`, `consents`, `consent_hash_logs`, `erasure_certificates`, `breach_incidents`, `activity_cache`, `user-artifacts`), `withGuardRO("marketing_sms", handler)` middleware, exact v0.2.0 API request/response JSON contracts, `sha256(userId\|purposeCode\|action\|previousHash\|timestamp)` chain formula, and mandatory disclaimers | Person A |
 
 ### Downstream Alignment Checklist (Next Role-Scoped Turns)
 

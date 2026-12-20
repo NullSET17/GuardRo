@@ -26,7 +26,7 @@ export const dynamic = "force-dynamic";
  * Returns the full GovernanceSnapshot for the requested customer (masked PII).
  */
 
-const UserIdParamSchema = z.string().trim().regex(/^user_[0-9]+$/).max(64);
+const UserIdParamSchema = z.string().trim().regex(/^user_[a-zA-Z0-9_-]+$/).max(64);
 
 export async function GET(request: Request, context: { params: Promise<{ userId: string }> }) {
   const startedAt = Date.now();
@@ -58,6 +58,7 @@ export async function GET(request: Request, context: { params: Promise<{ userId:
         { data: incidentRows },
         { count: cacheRowsCount },
         { data: storageList },
+        { data: latestUsageRow },
       ] = await Promise.all([
         db.from("users").select("*").eq("id", userId).maybeSingle(),
         db.from("consents").select("*").eq("user_id", userId).order("purpose_code", { ascending: true }),
@@ -76,6 +77,14 @@ export async function GET(request: Request, context: { params: Promise<{ userId:
         db.from("breach_incidents").select("*").order("created_at", { ascending: false }).limit(20),
         db.from("activity_cache").select("id", { count: "exact", head: true }).eq("user_id", userId),
         db.storage.from(STORAGE_BUCKET).list(userId, { limit: 100 }),
+        db
+          .from("activity_cache")
+          .select("payload")
+          .eq("user_id", userId)
+          .eq("event_type", "DATA_USAGE_NOTIFIED")
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle(),
       ]);
 
       if (userErr) {
@@ -169,6 +178,7 @@ export async function GET(request: Request, context: { params: Promise<{ userId:
         layer2Status,
         certificates,
         incidents,
+        lastDataUsageReceipt: latestUsageRow?.payload ?? null,
         latencyMs: Date.now() - startedAt,
       });
     }
@@ -194,6 +204,10 @@ export async function GET(request: Request, context: { params: Promise<{ userId:
       cacheRowsCount: store.activityCache.filter((row) => row.userId === userId).length,
     };
 
+    const latestDemoUsage = [...store.activityCache]
+      .reverse()
+      .find((row) => row.userId === userId && row.eventType === "DATA_USAGE_NOTIFIED");
+
     return ok({
       user,
       purposes,
@@ -203,6 +217,7 @@ export async function GET(request: Request, context: { params: Promise<{ userId:
       layer2Status,
       certificates,
       incidents: store.incidents.slice(0, 20),
+      lastDataUsageReceipt: latestDemoUsage?.payload ?? null,
       latencyMs: Date.now() - startedAt,
     });
   } catch (err) {

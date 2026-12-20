@@ -22,3 +22,4 @@ export function getSupabaseAdmin(): SupabaseClient | null {
   });
   return cached;
 }
+

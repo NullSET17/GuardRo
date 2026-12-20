@@ -1,8 +1,73 @@
 /**
- * OWNER: Person B. GuardRO domain contracts — MUST mirror ARCHITECTURE.md exactly.
- * Change ARCHITECTURE.md first (Person A), then update these types.
+ * OWNER: Person B. GuardRO domain contracts — MUST mirror ARCHITECTURE.md v0.2.0 exactly.
+ * Change ARCHITECTURE.md first (Person A), then update `src/types/api.ts` and this file.
+ *
+ * Canonical v0.2.0 wire/domain contracts live in `./api` and are re-exported below.
+ * The v0.1.0 shapes beneath them remain temporarily for compatibility with Person C's
+ * `src/lib/mock-data.ts` and `src/components/**` until Person C migrates them.
  */
 
+export {
+  MANDATORY_DISCLAIMERS,
+  SHOPBHARAT_PRODUCTS,
+  SPEECH_LOCALE,
+  type ApiErrorResponse,
+  type ApiResponse,
+  type BreachAttackType,
+  type BreachIncidentRecord,
+  type BreachSeverity,
+  type BreachSimulateRequest,
+  type BreachSimulateResult,
+  type BreachSimulateResponse,
+  type ConsentAction,
+  type ConsentFieldKey,
+  type ConsentHashLogRecord,
+  type ConsentPurposeKey,
+  type ConsentPurposeRecord,
+  type ConsentToggleRequest,
+  type ConsentToggleResponse,
+  type CustomerId as CustomerIdV2,
+  type DemoCustomerId,
+  type ErasureCertificateRecord,
+  type ErasureExecuteRequest,
+  type ErasureExecuteResponse,
+  type ErasureExecuteResult,
+  type ErasureTriggerReason,
+  type ExposedPersonalField,
+  type GovernanceGetResponse,
+  type GovernanceSnapshot as GovernanceSnapshotV2,
+  type HealthResponse,
+  type Layer1PostgresErasure,
+  type Layer2CacheErasure,
+  type Layer2Status,
+  type Layer2StorageErasure,
+  type MandatoryDisclaimers,
+  type MarketingActionAllowed,
+  type MarketingActionAllowedResponse,
+  type MarketingActionBlockedData,
+  type MarketingActionBlockedResponse,
+  type MarketingActionRequest,
+  type MarketingActionResponse,
+  type OrderRecord as OrderRecordV2,
+  type PurposeCode,
+  type QuickOrderRequest,
+  type QuickOrderResponse,
+  type RetentionSimulateRequest,
+  type RetentionSimulateResponse,
+  type RetentionSimulateResult,
+  type ShopBharatProduct,
+  type ShopBharatProductId,
+  type SupportedLocale,
+  type UserRecord,
+  type ConsentToggleResult as ConsentToggleResultV2,
+  type QuickOrderResult as QuickOrderResultV2,
+} from "./api";
+
+/* -------------------------------------------------------------------------- */
+/* Legacy v0.1.0 UI types — @deprecated pending Person C migration to ./api   */
+/* -------------------------------------------------------------------------- */
+
+/** @deprecated Use `DemoCustomerId` / `CustomerIdV2` from `@/types/api`. */
 export type CustomerId = "user_402" | "user_108" | "user_315";
 
 export type Locale = "en" | "hi";
@@ -41,6 +106,8 @@ export interface ConsentState {
   updatedAt: string;
 }
 
+export type ConsentRecord = ConsentState;
+
 export interface LedgerEntry {
   id: number;
   userId: CustomerId;
@@ -56,11 +123,30 @@ export interface LedgerEntry {
 export interface MaskedCustomer {
   id: CustomerId;
   displayName: string;
+  fullName: string;
   maskedEmail: string | null;
   maskedPhone: string | null;
   city: string | null;
   isAnonymized: boolean;
+  erasedAt?: string | null;
+  anonymizedLabel?: string | null;
   retentionExpiresAt: string | null;
+}
+
+export interface SnapshotOrderItem {
+  id: number;
+  orderNumber: string;
+  userId: CustomerId;
+  productSku: ProductSku;
+  productName: string;
+  amountInr: number;
+  createdAt: string;
+}
+
+export interface StorageArtifact {
+  id: string;
+  path: string;
+  deleted: boolean;
 }
 
 export type LayerStatus = "present" | "wiped" | "unavailable";
@@ -80,6 +166,8 @@ export interface GovernanceSnapshot {
   chainValid: boolean;
   lineage: LineageStatus;
   activeOrdersCount: number;
+  orders: SnapshotOrderItem[];
+  artifacts: StorageArtifact[];
 }
 
 export interface OrderRecord {
@@ -129,7 +217,7 @@ export interface RetentionResult {
   certificate: ErasureCertificate | null;
 }
 
-export type BreachScenario = "bulk_export" | "field_scrape";
+export type BreachScenario = "bulk_export" | "field_scrape" | "unauthorized_scrape";
 
 export interface BreachIncident {
   id: string;
@@ -146,3 +234,4 @@ export interface BreachIncident {
   source: "gemini" | "fallback";
   latencyMs: number;
 }
+
