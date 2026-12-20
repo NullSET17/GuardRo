@@ -8,9 +8,9 @@ import {
   Package,
   ShieldAlert,
   ShieldCheck,
-  ShoppingBag,
   User,
 } from "lucide-react";
+import { NammaCartLogo } from "./NammaCartLogo";
 import type { CustomerId } from "@/types/domain";
 import type { Language } from "./TopBar";
 
@@ -85,9 +85,7 @@ export function ShopNavbar({
           onClick={() => onSelectTab("home")}
           className="inline-flex min-h-11 shrink-0 items-center gap-2.5 rounded-xl pr-2 text-left transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:outline-none md:min-h-9"
         >
-          <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/25">
-            <ShoppingBag className="h-5 w-5 text-white" />
-          </span>
+          <NammaCartLogo size="md" variant="dark" />
           <span className="flex flex-col leading-tight">
             <span className="text-lg font-bold tracking-tight text-white">NammaCart</span>
             <span className="text-[11px] font-medium tracking-wide text-white/70">

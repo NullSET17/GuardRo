@@ -6,10 +6,10 @@ import {
   ArrowRight,
   Languages,
   ShieldCheck,
-  ShoppingBag,
   Square,
   Volume2,
 } from "lucide-react";
+import { NammaCartLogo } from "./NammaCartLogo";
 import {
   stopVoicePlayback,
   subscribeVoicePlayback,
@@ -173,9 +173,7 @@ export function PrivacyOnboardingStep({
     <div className="bg-shopbharat-royal flex min-h-dvh flex-col text-white">
       <header className="mx-auto flex w-full max-w-4xl items-center justify-between gap-3 px-4 py-4 sm:px-6">
         <div className="inline-flex items-center gap-2.5">
-          <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/25">
-            <ShoppingBag className="h-5 w-5 text-white" />
-          </span>
+          <NammaCartLogo size="md" variant="dark" />
           <span className="text-lg font-bold tracking-tight text-white">NammaCart</span>
         </div>
 

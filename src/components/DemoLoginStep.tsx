@@ -9,10 +9,10 @@ import {
   Phone,
   ShieldAlert,
   ShieldCheck,
-  ShoppingBag,
   Sparkles,
   User,
 } from "lucide-react";
+import { NammaCartLogo } from "./NammaCartLogo";
 import type { CustomerId } from "@/types/domain";
 import type { Language } from "./TopBar";
 
@@ -103,9 +103,7 @@ export function DemoLoginStep({
       {/* Minimal Top Bar */}
       <header className="mx-auto flex w-full max-w-7xl items-center justify-between gap-3 px-4 py-4 sm:px-6">
         <div className="inline-flex items-center gap-2.5">
-          <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/25">
-            <ShoppingBag className="h-5 w-5 text-white" />
-          </span>
+          <NammaCartLogo size="md" variant="dark" />
           <span className="flex flex-col leading-tight">
             <span className="text-lg font-bold tracking-tight text-white">NammaCart</span>
             <span className="text-[11px] font-medium text-white/70">
@@ -141,9 +139,7 @@ export function DemoLoginStep({
       <main className="flex flex-1 items-center justify-center px-4 py-8 sm:px-6">
         <section className="w-full max-w-lg rounded-3xl border border-white/15 bg-white p-6 text-text-primary shadow-[0_24px_80px_rgba(12,6,28,0.55)] sm:p-8">
           <div className="flex flex-col items-center text-center">
-            <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#f3ecff] text-[#3b1d8c] ring-1 ring-[#673de6]/20">
-              <ShoppingBag className="h-6 w-6" />
-            </span>
+            <NammaCartLogo size="lg" variant="light" />
 
             <span className="mt-3 rounded-full bg-[#f4f5ff] px-3 py-1 font-mono text-[11px] font-semibold uppercase tracking-wider text-[#3b1d8c]">
               Step 1 of 3 · Customer Sign-In
