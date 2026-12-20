@@ -22,11 +22,11 @@ const jetbrainsMono = JetBrains_Mono({
  */
 export const metadata: Metadata = {
   title: {
-    default: "GuardRO — Real-Time Privacy Governance for ShopBharat",
+    default: "GuardRO — Real-Time Privacy Governance for NammaCart",
     template: "%s · GuardRO",
   },
   description:
-    "GuardRO is drop-in privacy governance middleware: purpose-by-purpose consent, live action blocking, SHA-256 hash-chained ledger, FK-safe 2-layer erasure and breach scoping — demoed on the ShopBharat D2C store. Guidance tool only — does not certify legal compliance.",
+    "GuardRO is drop-in privacy governance middleware: purpose-by-purpose consent, live action blocking, SHA-256 hash-chained ledger, FK-safe 2-layer erasure and breach scoping — demoed on the NammaCart D2C store. Guidance tool only — does not certify legal compliance.",
   applicationName: "GuardRO",
 };
 

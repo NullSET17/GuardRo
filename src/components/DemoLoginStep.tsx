@@ -42,7 +42,7 @@ export function DemoLoginStep({
             <ShoppingBag className="h-5 w-5 text-white" />
           </span>
           <span className="flex flex-col leading-tight">
-            <span className="text-lg font-bold tracking-tight text-white">ShopBharat</span>
+            <span className="text-lg font-bold tracking-tight text-white">NammaCart</span>
             <span className="text-[11px] font-medium text-white/70">
               {language === "hi" ? "भारतीय D2C स्टोर" : "Indian D2C Store"}
             </span>
@@ -81,7 +81,7 @@ export function DemoLoginStep({
             </span>
 
             <h1 className="mt-3 text-2xl font-bold tracking-tight text-[#1e1042]">
-              {language === "hi" ? "ShopBharat में साइन इन करें" : "Welcome to ShopBharat"}
+              {language === "hi" ? "NammaCart में साइन इन करें" : "Welcome to NammaCart"}
             </h1>
 
             <p className="mt-2 text-sm leading-relaxed text-text-secondary">

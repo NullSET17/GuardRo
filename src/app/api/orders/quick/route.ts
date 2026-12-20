@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 /**
  * OWNER: Person A (Team Lead & Backend Architect).
  * POST /api/orders/quick
- * Inserts a ShopBharat quick order into Layer 1 (`orders`) and records click/invoice
+ * Inserts a NammaCart quick order into Layer 1 (`orders`) and records click/invoice
  * artifacts in Layer 2 (`activity_cache` + `user-artifacts` bucket).
  */
 

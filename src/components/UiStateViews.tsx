@@ -23,7 +23,7 @@ export function EmptyStatePanel({
       <div className="max-w-md">
         <h2 className="text-base font-bold text-brand-dark">Select a Demo Customer to Inspect</h2>
         <p className="mt-1 text-sm text-text-secondary">
-          No governance records loaded yet. Choose one of the ShopBharat demo profiles below.
+          No governance records loaded yet. Choose one of the NammaCart demo profiles below.
         </p>
       </div>
       <div className="flex flex-wrap justify-center gap-2">

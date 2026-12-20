@@ -32,7 +32,7 @@ export function TopBar({
         <div className="flex min-w-0 flex-col gap-1">
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-lg bg-brand-lilac px-2.5 py-1 font-mono text-xs font-semibold text-brand-dark">
-              ShopBharat × GuardRO
+              NammaCart × GuardRO
             </span>
             {isDemoFallback && (
               <span className="rounded-full bg-accent-warning-bg px-2.5 py-0.5 font-mono text-xs font-medium text-accent-warning">

@@ -1,6 +1,6 @@
-# GuardRO × ShopBharat — Team NULLSET
+# GuardRO × NammaCart — Team NULLSET
 
-Drop-in real-time privacy governance middleware & split-plane compliance workstation, demoed on the ShopBharat Indian D2C store.
+Drop-in real-time privacy governance middleware & split-plane compliance workstation, demoed on the NammaCart Indian D2C store.
 
 > Guidance tool only — does not certify legal compliance.
 >

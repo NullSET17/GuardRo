@@ -422,9 +422,9 @@ export const FALLBACK_INCIDENT: BreachIncident = {
   severity: "high",
   detectedAt: "2026-12-15T22:04:31.000Z",
   userAlert:
-    "We detected an unusual bulk download of customer records at ShopBharat. Your email, phone number and delivery address may have been viewed. Your payment details were not part of this data. Please be careful with calls or messages asking for OTPs. Guidance tool only — does not certify legal compliance.",
+    "We detected an unusual bulk download of customer records at NammaCart. Your email, phone number and delivery address may have been viewed. Your payment details were not part of this data. Please be careful with calls or messages asking for OTPs. Guidance tool only — does not certify legal compliance.",
   regulatorDraft:
-    "DRAFT — Personal Data Breach Intimation\nData Fiduciary: ShopBharat (demo)\nDetected: 2026-12-15 22:04 UTC by GuardRO rule 'Bulk Read > 50 user rows'\nNature: Unauthorized bulk read/export of 187 customer rows\nPersonal data categories: email, phone, address\nAffected Data Principals: 187\nContainment: offending credential revoked; export endpoint rate-limited\nNotification to Data Principals: plain-language alert prepared\nScope limitation: Cannot remotely erase data copies already transferred to external third parties prior to revocation.\nGuidance tool only — does not certify legal compliance.",
+    "DRAFT — Personal Data Breach Intimation\nData Fiduciary: NammaCart (demo)\nDetected: 2026-12-15 22:04 UTC by GuardRO rule 'Bulk Read > 50 user rows'\nNature: Unauthorized bulk read/export of 187 customer rows\nPersonal data categories: email, phone, address\nAffected Data Principals: 187\nContainment: offending credential revoked; export endpoint rate-limited\nNotification to Data Principals: plain-language alert prepared\nScope limitation: Cannot remotely erase data copies already transferred to external third parties prior to revocation.\nGuidance tool only — does not certify legal compliance.",
   source: "fallback",
   latencyMs: 0,
 };

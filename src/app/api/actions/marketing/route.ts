@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { getDemoStore, maskPhone, withGuardRO } from "@/lib/guardro-middleware";
+import { sendGmailNotification } from "@/lib/server/email";
 import { fail, logServerError, ok } from "@/lib/server/security";
 import { getSupabaseAdmin } from "@/lib/server/supabase";
 
@@ -10,16 +11,18 @@ export const dynamic = "force-dynamic";
  * POST /api/actions/marketing
  * Wrapped by drop-in `withGuardRO("marketing_sms", handler)`.
  * - If consent is withdrawn or customer is erased, `withGuardRO` short-circuits with HTTP 403
- *   and appends `BLOCKED_ACTION` to `consent_hash_logs` BEFORE this handler or Telegram is contacted.
- * - If consent is granted and server-only Telegram env vars are configured, dispatches a live
- *   message via Telegram Bot API with a <= 6000ms AbortController timeout.
- * - If Telegram env vars are missing (or upstream fails), falls back cleanly to `simulated_sms`.
+ *   and appends `BLOCKED_ACTION` to `consent_hash_logs` BEFORE any Gmail or Telegram call.
+ * - If consent is granted, dispatches live Gmail SMTP email (`recipientEmail` -> fallback `GMAIL_USER`)
+ *   and Telegram Bot API alert (`<= 6000ms` timeout), falling back cleanly to `simulated_sms`.
  */
 
 const TELEGRAM_TIMEOUT_MS = 5_500;
 
-const CampaignSchema = z.object({
+const MarketingBodySchema = z.object({
   campaignText: z.string().trim().min(1).max(10_000).optional(),
+  customerName: z.string().trim().min(1).max(120).optional(),
+  customerPhone: z.string().trim().min(1).max(32).optional(),
+  recipientEmail: z.string().trim().email().optional().or(z.literal("")),
 });
 
 async function dispatchTelegramMessage(
@@ -57,20 +60,26 @@ async function dispatchTelegramMessage(
 }
 
 export const POST = withGuardRO("marketing_sms", async ({ userId, body }) => {
-  const campaignParsed = CampaignSchema.safeParse({ campaignText: body.campaignText });
-  if (!campaignParsed.success) {
-    return fail(400, "Invalid campaignText.");
+  const parsed = MarketingBodySchema.safeParse({
+    campaignText: body.campaignText,
+    customerName: body.customerName,
+    customerPhone: body.customerPhone,
+    recipientEmail: body.recipientEmail,
+  });
+  if (!parsed.success) {
+    return fail(400, "Invalid marketing payload.");
   }
 
   try {
     const db = getSupabaseAdmin();
-    let rawPhone: string | null = null;
-    let customerName = "Ananya Kulkarni";
+    let rawPhone: string | null = parsed.data.customerPhone ?? null;
+    let customerName = parsed.data.customerName ?? "Ananya Kulkarni";
+    let storedEmail: string | null = null;
 
     if (db) {
       const { data: userRow, error } = await db
         .from("users")
-        .select("full_name, phone")
+        .select("full_name, phone, email")
         .eq("id", userId)
         .maybeSingle();
 
@@ -78,40 +87,59 @@ export const POST = withGuardRO("marketing_sms", async ({ userId, body }) => {
         logServerError("actions-marketing:user-read", error);
         return fail(500, "Internal error.");
       }
-      rawPhone = userRow && typeof userRow.phone === "string" ? userRow.phone : null;
-      if (userRow && typeof userRow.full_name === "string" && userRow.full_name.trim()) {
+      if (!rawPhone && userRow && typeof userRow.phone === "string") {
+        rawPhone = userRow.phone;
+      }
+      if (!parsed.data.customerName && userRow && typeof userRow.full_name === "string" && userRow.full_name.trim()) {
         customerName = userRow.full_name.trim();
+      }
+      if (userRow && typeof userRow.email === "string") {
+        storedEmail = userRow.email;
       }
     } else {
       const demoUser = getDemoStore().users.get(userId);
-      rawPhone = demoUser?.phone ?? null;
-      if (demoUser?.fullName) {
+      if (!rawPhone) rawPhone = demoUser?.phone ?? null;
+      if (!parsed.data.customerName && demoUser?.fullName) {
         customerName = demoUser.fullName;
       }
+      storedEmail = demoUser?.email ?? null;
     }
 
     const recipientPhone = maskPhone(rawPhone) ?? "masked";
+    const explicitEmail = parsed.data.recipientEmail?.trim() || "";
     const messageText =
-      campaignParsed.data.campaignText ??
-      `ShopBharat Exclusive Offer for ${customerName} (${userId}): Flat 20% OFF on Handloom Kurtas! (Sent via GuardRO Approved Marketing Channel)`;
+      parsed.data.campaignText ??
+      `NammaCart Exclusive Offer for ${customerName} (${userId}): Flat 20% OFF on Handloom Kurtas! (Sent via GuardRO Approved Marketing Channel)`;
 
     const botToken = process.env.TELEGRAM_BOT_TOKEN?.trim();
     const chatId = process.env.TELEGRAM_CHAT_ID?.trim();
 
-    if (botToken && chatId) {
-      const delivered = await dispatchTelegramMessage(botToken, chatId, messageText);
-      if (delivered) {
-        return ok({
-          sent: true,
-          channel: "telegram_live" as const,
-          recipientPhone,
-        });
-      }
-    }
+    const [emailResult, telegramSent] = await Promise.all([
+      sendGmailNotification({
+        to: explicitEmail || undefined,
+        subject: `NammaCart Exclusive Offer for ${customerName} (${userId})`,
+        text: `${messageText}\n\nGuidance tool only — does not certify legal compliance.`,
+      }),
+      botToken && chatId
+        ? dispatchTelegramMessage(botToken, chatId, messageText)
+        : Promise.resolve(false),
+    ]);
+
+    const channel =
+      emailResult.sent && telegramSent
+        ? "gmail_and_telegram"
+        : emailResult.sent
+          ? "gmail_live"
+          : telegramSent
+            ? "telegram_live"
+            : "simulated_sms";
 
     return ok({
       sent: true,
-      channel: "simulated_sms" as const,
+      channel,
+      emailSent: emailResult.sent,
+      telegramSent,
+      recipientEmail: emailResult.recipientEmail ?? (explicitEmail || storedEmail),
       recipientPhone,
     });
   } catch (err) {

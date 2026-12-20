@@ -33,7 +33,7 @@ function nextDemoHash(prevHash: string, seed: string): string {
 }
 
 export function WorkstationClient() {
-  // 3-step journey: 1 = Fast Demo Login, 2 = Privacy Policy & Terms, 3 = ShopBharat Storefront
+  // 3-step journey: 1 = Fast Demo Login, 2 = Privacy Policy & Terms, 3 = NammaCart Storefront
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [activeTab, setActiveTab] = useState<ShopTab>("home");
   const [activeUserId, setActiveUserId] = useState<CustomerId>("user_402");

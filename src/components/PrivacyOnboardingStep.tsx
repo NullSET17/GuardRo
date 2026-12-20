@@ -97,9 +97,9 @@ const POLICY_POINTS: readonly PolicyPoint[] = [
       kn: "ಸೇವಾ ನಿಯಮಗಳು ಮತ್ತು ಷರತ್ತುಗಳು",
     },
     description: {
-      en: "Standard ShopBharat purchase and return terms.",
-      hi: "ShopBharat की मानक खरीद और रिटर्न शर्तें।",
-      kn: "ShopBharat ನ ಪ್ರಮಾಣಿತ ಖರೀದಿ ಮತ್ತು ರಿಟರ್ನ್ ನಿಯಮಗಳು.",
+      en: "Standard NammaCart purchase and return terms.",
+      hi: "NammaCart की मानक खरीद और रिटर्न शर्तें।",
+      kn: "NammaCart ನ ಪ್ರಮಾಣಿತ ಖರೀದಿ ಮತ್ತು ರಿಟರ್ನ್ ನಿಯಮಗಳು.",
     },
   },
 ];
@@ -157,10 +157,10 @@ export function PrivacyOnboardingStep({
   const handleVoiceToggle = () => {
     const intro =
       language === "hi"
-        ? "ShopBharat की गोपनीयता नीति और शर्तें। सभी विकल्प डिफ़ॉल्ट रूप से अनचयनित हैं।"
+        ? "NammaCart की गोपनीयता नीति और शर्तें। सभी विकल्प डिफ़ॉल्ट रूप से अनचयनित हैं।"
         : language === "kn"
-          ? "ShopBharat ಗೌಪ್ಯತೆ ನೀತಿ ಮತ್ತು ನಿಯಮಗಳು. ಎಲ್ಲಾ ಆಯ್ಕೆಗಳು ಪೂರ್ವನಿಯೋಜಿತವಾಗಿ ಆಯ್ಕೆಯಾಗದೆ ಪ್ರಾರಂಭವಾಗುತ್ತವೆ."
-          : "ShopBharat Privacy Policy and Terms. Every option starts unselected by default.";
+          ? "NammaCart ಗೌಪ್ಯತೆ ನೀತಿ ಮತ್ತು ನಿಯಮಗಳು. ಎಲ್ಲಾ ಆಯ್ಕೆಗಳು ಪೂರ್ವನಿಯೋಜಿತವಾಗಿ ಆಯ್ಕೆಯಾಗದೆ ಪ್ರಾರಂಭವಾಗುತ್ತವೆ."
+          : "NammaCart Privacy Policy and Terms. Every option starts unselected by default.";
     const lines = POLICY_POINTS.map((p) => `${p.title[language]}. ${p.description[language]}`);
     toggleVoicePlayback({
       id: VOICE_TRACK_ID,
@@ -176,7 +176,7 @@ export function PrivacyOnboardingStep({
           <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/25">
             <ShoppingBag className="h-5 w-5 text-white" />
           </span>
-          <span className="text-lg font-bold tracking-tight text-white">ShopBharat</span>
+          <span className="text-lg font-bold tracking-tight text-white">NammaCart</span>
         </div>
 
         <button

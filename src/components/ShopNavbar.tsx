@@ -79,7 +79,7 @@ export function ShopNavbar({
   return (
     <header className="bg-shopbharat-royal sticky top-0 z-30 w-full border-b border-white/10 text-white shadow-[0_8px_32px_rgba(20,11,46,0.28)]">
       <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-        {/* Left: ShopBharat Brand Logo */}
+        {/* Left: NammaCart Brand Logo */}
         <button
           type="button"
           onClick={() => onSelectTab("home")}
@@ -89,7 +89,7 @@ export function ShopNavbar({
             <ShoppingBag className="h-5 w-5 text-white" />
           </span>
           <span className="flex flex-col leading-tight">
-            <span className="text-lg font-bold tracking-tight text-white">ShopBharat</span>
+            <span className="text-lg font-bold tracking-tight text-white">NammaCart</span>
             <span className="text-[11px] font-medium tracking-wide text-white/70">
               {language === "hi" ? "भारतीय D2C स्टोर" : "Indian D2C Store"}
             </span>
@@ -99,7 +99,7 @@ export function ShopNavbar({
         {/* Center: Clean In-Page Nav Tabs */}
         <nav
           role="tablist"
-          aria-label="ShopBharat navigation"
+          aria-label="NammaCart navigation"
           className="order-3 flex w-full flex-wrap items-center gap-1 rounded-xl bg-white/10 p-1 ring-1 ring-white/15 backdrop-blur-md md:order-2 md:w-auto"
         >
           {navItems.map((item) => {
