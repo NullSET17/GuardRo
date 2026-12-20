@@ -19,7 +19,7 @@ export type ShopTab = "home" | "orders" | "privacy";
 interface ShopNavbarProps {
   activeTab: ShopTab;
   onSelectTab: (tab: ShopTab) => void;
-  activeUserId: CustomerId;
+  activeUserId: CustomerId | string;
   activeUserName: string;
   isErased: boolean;
   ordersCount: number;

@@ -349,39 +349,47 @@ export async function POST(request: Request) {
       createdAt,
     };
 
-    let affectedCustomerEmail = recipientEmail?.trim() || "";
-    if (!affectedCustomerEmail) {
-      if (db) {
-        const { data: userRow } = await db
-          .from("users")
-          .select("email, erased_at")
-          .eq("id", scope.targetUserId)
-          .maybeSingle();
-        if (userRow && userRow.erased_at === null && typeof userRow.email === "string") {
-          affectedCustomerEmail = userRow.email.trim();
-        }
-      } else {
-        const demoUser = getDemoStore().users.get(scope.targetUserId);
-        if (demoUser && !demoUser.erasedAt && demoUser.email) {
-          affectedCustomerEmail = demoUser.email.trim();
-        }
+    let activeUserEmails: string[] = [];
+    let liveActiveUsersCount = 0;
+
+    if (db) {
+      const { data: activeRows } = await db
+        .from("users")
+        .select("id, email")
+        .is("erased_at", null)
+        .not("email", "is", null);
+
+      if (Array.isArray(activeRows)) {
+        liveActiveUsersCount = activeRows.length;
+        activeUserEmails = activeRows
+          .map((row) => (typeof row.email === "string" ? row.email.trim() : ""))
+          .filter(Boolean);
       }
+    } else {
+      const demoActive = Array.from(getDemoStore().users.values()).filter(
+        (u) => !u.erasedAt && Boolean(u.email),
+      );
+      liveActiveUsersCount = demoActive.length;
+      activeUserEmails = demoActive.map((u) => u.email as string);
     }
 
+    const explicitEmail = recipientEmail?.trim() || "";
     const responderEmails = getResponderAlertEmails();
     const allAlertRecipients = normalizeEmailList([
+      ...activeUserEmails,
+      ...(explicitEmail ? [explicitEmail] : []),
       ...responderEmails,
-      ...(affectedCustomerEmail ? [affectedCustomerEmail] : []),
     ]);
 
     const emailResult = await sendGmailNotification({
       to: allAlertRecipients,
       subject: `NammaCart Security Alert (${incidentCode}) — Immediate Review Recommended`,
-      text: `${drafts.userPlainAlert}\n\n---\n${drafts.regulatorReportDraft}`,
+      text: `${drafts.userPlainAlert}\n\nActive non-erased accounts in database: ${liveActiveUsersCount}\n\n---\n${drafts.regulatorReportDraft}`,
     });
 
     return ok({
       incident,
+      liveActiveUsersCount,
       latencyMs: Date.now() - startedAt,
       aiSource,
       emailSent: emailResult.sent,

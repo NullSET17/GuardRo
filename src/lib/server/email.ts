@@ -1,13 +1,13 @@
 import "server-only";
 
-import nodemailer from "nodemailer";
+import nodemailer, { type Transporter } from "nodemailer";
 import { logServerError } from "@/lib/server/security";
 
 /**
  * OWNER: Person A (Team Lead & Backend Architect).
- * Server-only Gmail SMTP dispatcher using `nodemailer` (`GMAIL_USER` + `GMAIL_APP_PASSWORD`).
- * Supports single recipient (logged-in customer promotional alerts) and comma-separated
- * multi-recipient lists (`RESPONDER_ALERT_EMAIL` + affected customer for breach alerts).
+ * Server-only SMTP / Gmail dispatcher using `nodemailer`.
+ * Supports standard SMTP env vars (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`)
+ * as well as Gmail shortcuts (`GMAIL_USER`, `GMAIL_APP_PASSWORD`).
  * Never exposes credentials or SMTP stack traces to clients.
  */
 
@@ -50,44 +50,72 @@ export function getResponderAlertEmails(): string[] {
   return normalizeEmailList(envList || DEFAULT_RESPONDER_EMAILS);
 }
 
+function buildTransporter(): { transporter: Transporter; fromAddress: string } | null {
+  const smtpHost = process.env.SMTP_HOST?.trim();
+  const smtpPortRaw = process.env.SMTP_PORT?.trim();
+  const smtpUser = process.env.SMTP_USER?.trim();
+  const smtpPass = process.env.SMTP_PASS?.trim();
+
+  if (smtpHost && smtpUser && smtpPass) {
+    const port = Number(smtpPortRaw) || 587;
+    return {
+      fromAddress: smtpUser,
+      transporter: nodemailer.createTransport({
+        host: smtpHost,
+        port,
+        secure: port === 465,
+        auth: { user: smtpUser, pass: smtpPass },
+        connectionTimeout: SMTP_TIMEOUT_MS,
+        greetingTimeout: SMTP_TIMEOUT_MS,
+        socketTimeout: SMTP_TIMEOUT_MS,
+      }),
+    };
+  }
+
+  const gmailUser = process.env.GMAIL_USER?.trim();
+  const gmailAppPassword = process.env.GMAIL_APP_PASSWORD?.trim();
+  if (gmailUser && gmailAppPassword) {
+    return {
+      fromAddress: gmailUser,
+      transporter: nodemailer.createTransport({
+        service: "gmail",
+        auth: { user: gmailUser, pass: gmailAppPassword },
+        connectionTimeout: SMTP_TIMEOUT_MS,
+        greetingTimeout: SMTP_TIMEOUT_MS,
+        socketTimeout: SMTP_TIMEOUT_MS,
+      }),
+    };
+  }
+
+  return null;
+}
+
 export async function sendGmailNotification(options: {
   to?: string | readonly string[] | null;
   subject: string;
   text: string;
 }): Promise<EmailDispatchResult> {
-  const gmailUser = process.env.GMAIL_USER?.trim();
-  const gmailAppPassword = process.env.GMAIL_APP_PASSWORD?.trim();
+  const transportBundle = buildTransporter();
 
   let recipients = normalizeEmailList(options.to);
   if (recipients.length === 0) {
     const fallbackResponder = getResponderAlertEmails()[0];
     if (fallbackResponder) {
       recipients = [fallbackResponder];
-    } else if (gmailUser) {
-      recipients = [gmailUser];
+    } else if (transportBundle?.fromAddress) {
+      recipients = [transportBundle.fromAddress];
     }
   }
 
   const recipientEmail = recipients.length > 0 ? recipients.join(", ") : null;
 
-  if (!gmailUser || !gmailAppPassword || recipients.length === 0) {
+  if (!transportBundle || recipients.length === 0) {
     return { sent: false, recipientEmail, recipients };
   }
 
   try {
-    const transporter = nodemailer.createTransport({
-      service: "gmail",
-      auth: {
-        user: gmailUser,
-        pass: gmailAppPassword,
-      },
-      connectionTimeout: SMTP_TIMEOUT_MS,
-      greetingTimeout: SMTP_TIMEOUT_MS,
-      socketTimeout: SMTP_TIMEOUT_MS,
-    });
-
-    await transporter.sendMail({
-      from: `"NammaCart × GuardRO" <${gmailUser}>`,
+    await transportBundle.transporter.sendMail({
+      from: `"NammaCart × GuardRO" <${transportBundle.fromAddress}>`,
       to: recipients.join(", "),
       subject: options.subject,
       text: options.text,
@@ -95,7 +123,7 @@ export async function sendGmailNotification(options: {
 
     return { sent: true, recipientEmail, recipients };
   } catch (err) {
-    logServerError("email:gmail-smtp", err instanceof Error ? err.name : "send failed");
+    logServerError("email:smtp", err instanceof Error ? err.name : "send failed");
     return { sent: false, recipientEmail, recipients };
   }
 }

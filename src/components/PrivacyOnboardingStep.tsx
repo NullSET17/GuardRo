@@ -26,7 +26,7 @@ export interface OnboardingChoices {
 }
 
 interface PrivacyOnboardingStepProps {
-  userId: CustomerId;
+  userId: CustomerId | string;
   userName: string;
   language: Language;
   onToggleLanguage: (lang: Language) => void;

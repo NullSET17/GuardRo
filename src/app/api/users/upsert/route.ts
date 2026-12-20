@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { getDemoStore } from "@/lib/guardro-middleware";
+import { appendConsentHashLog, getDemoStore } from "@/lib/guardro-middleware";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { fail, getClientIp, logServerError, ok, readJsonBody } from "@/lib/server/security";
 import { getSupabaseAdmin } from "@/lib/server/supabase";
@@ -10,9 +10,11 @@ export const dynamic = "force-dynamic";
 /**
  * OWNER: Person A (Team Lead & Backend Architect).
  * POST /api/users/upsert
- * Saves a demo preset or custom login customer (Name, Phone, Email) into Supabase
- * `users` and ensures default point-by-point `consents` rows exist.
- * Falls back cleanly to the in-memory demo store when Supabase env vars are unconfigured.
+ * Dynamically supports any N users who log in:
+ * - Looks up `users` by `email` (case-insensitive).
+ * - Returning user: keeps existing `userId`, updates `full_name` / `phone` so orders & consent history stay intact.
+ * - Brand-new email: generates `user_${Date.now().toString(36)}`, inserts into `users` with 365-day retention,
+ *   seeds default point-by-point `consents`, and appends a genesis SHA-256 entry to `consent_hash_logs`.
  */
 
 const UpsertUserSchema = z
@@ -66,77 +68,130 @@ export async function POST(request: Request) {
     return fail(400, "Invalid user profile payload.");
   }
 
-  const { fullName, phone, email } = parsed.data;
-  const userId = parsed.data.userId || `user_${String(Math.floor(500 + Math.random() * 9000))}`;
+  const { fullName, phone } = parsed.data;
+  const email = parsed.data.email.trim().toLowerCase();
   const nowIso = new Date().toISOString();
-  const retentionExpiresAt = new Date(Date.now() + 180 * 86_400_000).toISOString();
+  const retentionExpiresAt = new Date(Date.now() + 365 * 86_400_000).toISOString();
 
   try {
     const db = getSupabaseAdmin();
+    let resolvedUserId = parsed.data.userId || `user_${Date.now().toString(36)}`;
+    let isReturning = false;
     let persisted = false;
 
     if (db) {
-      const { error: userErr } = await db.from("users").upsert(
-        {
-          id: userId,
-          full_name: fullName,
-          email,
-          phone,
-          address: "Bengaluru, KA 560038",
-          retention_expires_at: retentionExpiresAt,
-          erased_at: null,
-        },
-        { onConflict: "id" },
-      );
+      // 1. Check Supabase `users` by email first so returning users keep full history & orders.
+      const { data: existingByEmail, error: lookupErr } = await db
+        .from("users")
+        .select("id")
+        .ilike("email", email)
+        .limit(1)
+        .maybeSingle();
 
-      if (userErr) {
-        logServerError("users-upsert:user", userErr);
-      } else {
-        const consentRows = DEFAULT_CONSENT_TEMPLATES.map((tpl) => ({
-          user_id: userId,
-          field_key: tpl.field_key,
-          purpose_code: tpl.purpose_code,
-          plain_title: tpl.plain_title,
-          plain_description: tpl.plain_description,
-          hindi_summary: tpl.hindi_summary,
-          granted: false,
-          updated_at: nowIso,
-        }));
+      if (lookupErr) {
+        logServerError("users-upsert:lookup", lookupErr);
+      }
 
-        const { error: consentErr } = await db
-          .from("consents")
-          .upsert(consentRows, { onConflict: "user_id,purpose_code", ignoreDuplicates: true });
+      if (existingByEmail && typeof existingByEmail.id === "string") {
+        resolvedUserId = existingByEmail.id;
+        isReturning = true;
+        const { error: updateErr } = await db
+          .from("users")
+          .update({ full_name: fullName, phone, erased_at: null })
+          .eq("id", resolvedUserId);
 
-        if (consentErr) {
-          logServerError("users-upsert:consents", consentErr);
+        if (updateErr) {
+          logServerError("users-upsert:update", updateErr);
         } else {
           persisted = true;
         }
+      } else {
+        // Brand-new email (or preset ID): insert/upsert user with 365-day retention.
+        const { error: insertErr } = await db.from("users").upsert(
+          {
+            id: resolvedUserId,
+            full_name: fullName,
+            email,
+            phone,
+            address: "Bengaluru, KA 560038",
+            retention_expires_at: retentionExpiresAt,
+            erased_at: null,
+          },
+          { onConflict: "id" },
+        );
+
+        if (insertErr) {
+          logServerError("users-upsert:insert", insertErr);
+        } else {
+          const consentRows = DEFAULT_CONSENT_TEMPLATES.map((tpl) => ({
+            user_id: resolvedUserId,
+            field_key: tpl.field_key,
+            purpose_code: tpl.purpose_code,
+            plain_title: tpl.plain_title,
+            plain_description: tpl.plain_description,
+            hindi_summary: tpl.hindi_summary,
+            granted: false,
+            updated_at: nowIso,
+          }));
+
+          const { error: consentErr } = await db
+            .from("consents")
+            .upsert(consentRows, { onConflict: "user_id,purpose_code", ignoreDuplicates: true });
+
+          if (consentErr) {
+            logServerError("users-upsert:consents", consentErr);
+          } else {
+            // Append genesis SHA-256 hash log entry if user has no ledger entries yet.
+            const { count: existingLogs } = await db
+              .from("consent_hash_logs")
+              .select("id", { count: "exact", head: true })
+              .eq("user_id", resolvedUserId);
+
+            if ((existingLogs ?? 0) === 0) {
+              await appendConsentHashLog(db, {
+                userId: resolvedUserId,
+                purposeCode: "marketing_sms",
+                action: "WITHDRAWN",
+              });
+            }
+            persisted = true;
+          }
+        }
+      }
+    } else {
+      // Offline / unconfigured Supabase fallback: mirror exact email lookup + dynamic creation.
+      const store = getDemoStore();
+      const matched = Array.from(store.users.values()).find(
+        (u) => u.email?.toLowerCase() === email,
+      );
+      if (matched) {
+        resolvedUserId = matched.id;
+        isReturning = true;
       }
     }
 
-    // Keep fallback in-memory demo store in sync as well.
+    // Keep in-memory fallback store synchronized for local/offline paths.
     const store = getDemoStore();
-    const existing = store.users.get(userId);
-    store.users.set(userId, {
-      id: userId,
+    const existingDemo = store.users.get(resolvedUserId);
+    store.users.set(resolvedUserId, {
+      id: resolvedUserId,
       fullName,
       email,
       phone,
-      address: existing?.address ?? "Bengaluru, KA 560038",
-      retentionExpiresAt: existing?.retentionExpiresAt ?? retentionExpiresAt,
+      address: existingDemo?.address ?? "Bengaluru, KA 560038",
+      retentionExpiresAt: existingDemo?.retentionExpiresAt ?? retentionExpiresAt,
       erasedAt: null,
-      createdAt: existing?.createdAt ?? nowIso,
+      createdAt: existingDemo?.createdAt ?? nowIso,
     });
 
     for (const tpl of DEFAULT_CONSENT_TEMPLATES) {
       const hasConsent = store.consents.some(
-        (c) => c.userId === userId && c.purposeCode === tpl.purpose_code,
+        (c) => c.userId === resolvedUserId && c.purposeCode === tpl.purpose_code,
       );
       if (!hasConsent) {
         store.consents.push({
           id: randomUUID(),
-          userId,
+          userId: resolvedUserId,
           fieldKey: tpl.field_key,
           purposeCode: tpl.purpose_code,
           plainTitle: tpl.plain_title,
@@ -148,8 +203,17 @@ export async function POST(request: Request) {
       }
     }
 
+    if (!db && !store.hashLogs.some((l) => l.userId === resolvedUserId)) {
+      await appendConsentHashLog(null, {
+        userId: resolvedUserId,
+        purposeCode: "marketing_sms",
+        action: "WITHDRAWN",
+      });
+    }
+
     return ok({
-      user: { id: userId, fullName, phone, email },
+      user: { id: resolvedUserId, fullName, phone, email },
+      isReturning,
       persisted,
     });
   } catch (err) {
@@ -157,4 +221,3 @@ export async function POST(request: Request) {
     return fail(500, "Internal error.");
   }
 }
-

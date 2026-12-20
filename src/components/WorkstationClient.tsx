@@ -329,7 +329,7 @@ export function WorkstationClient() {
   if (step === 2) {
     return (
       <PrivacyOnboardingStep
-        userId={activeUserId}
+        userId={apiUserId}
         userName={customerName}
         language={language}
         onToggleLanguage={setLanguage}
@@ -344,7 +344,7 @@ export function WorkstationClient() {
       <ShopNavbar
         activeTab={activeTab}
         onSelectTab={setActiveTab}
-        activeUserId={activeUserId}
+        activeUserId={apiUserId}
         activeUserName={customerName}
         isErased={Boolean(snapshot?.customer.erasedAt)}
         ordersCount={snapshot?.orders.length ?? 0}
