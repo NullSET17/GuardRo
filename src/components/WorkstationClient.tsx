@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   executeErasure as apiExecuteErasure,
@@ -63,6 +63,15 @@ export function WorkstationClient() {
   const [lastThirdPartyShare, setLastThirdPartyShare] = useState<ThirdPartyShareReceipt | null>(
     null,
   );
+  // Serializes background Supabase syncs (upsert / consent toggle / erasure) so marketing or
+  // third-party actions never race ahead of a recent Allow/Withdraw/Erase click.
+  const pendingSyncRef = useRef<Promise<unknown>>(Promise.resolve());
+
+  const enqueueSync = (task: () => Promise<unknown>) => {
+    const next = pendingSyncRef.current.then(task, task).catch(() => undefined);
+    pendingSyncRef.current = next;
+    return next;
+  };
 
   const uiState = resolveUiState({ isLoading, error, hasData: snapshot !== null });
 
@@ -150,7 +159,8 @@ export function WorkstationClient() {
     setActiveTab("home");
     setStep(2);
 
-    void upsertUserProfile(profile).then((resolvedId) => {
+    enqueueSync(async () => {
+      const resolvedId = await upsertUserProfile(profile);
       if (resolvedId && resolvedId !== profile.userId) {
         setApiUserId(resolvedId);
         if (typeof window !== "undefined") {
@@ -226,13 +236,13 @@ export function WorkstationClient() {
       };
     });
 
-    void apiToggleConsent({
-      userId: apiUserId,
-      purposeCode: PURPOSE_TO_API_CODE[purpose],
-      granted: nextGranted,
-    }).catch(() => {
-      // Stage Demo Fallback: local state already updated cleanly.
-    });
+    enqueueSync(() =>
+      apiToggleConsent({
+        userId: apiUserId,
+        purposeCode: PURPOSE_TO_API_CODE[purpose],
+        granted: nextGranted,
+      }),
+    );
 
     if (!silent) {
       toast.success(`${purpose} ${nextGranted ? "ALLOWED" : "WITHDRAWN"}`);
@@ -276,11 +286,14 @@ export function WorkstationClient() {
     if (isLoading) return;
     setIsLoading(true);
     try {
+      // Wait for any in-flight Allow/Withdraw/Erase sync so Supabase reflects the latest state.
+      await pendingSyncRef.current;
+
       const response = await testMarketingAction({
         userId: apiUserId,
         customerName,
         customerPhone,
-        recipientEmail: customerEmail,
+        recipientEmail: snapshot?.customer.erasedAt ? "" : customerEmail,
       });
 
       if (!response.success) {
@@ -315,16 +328,21 @@ export function WorkstationClient() {
 
   const handleSimulateRetention = () => {
     toast.warning("1-Year Retention Expiry simulated — PII scheduled for anonymization");
-    void apiSimulateRetention({ userId: apiUserId }).catch(() => {
-      // Stage Demo Fallback
-    });
-    handleEraseData();
+    enqueueSync(() => apiSimulateRetention({ userId: apiUserId }));
+    handleEraseData(true);
   };
 
-  const handleEraseData = () => {
-    void apiExecuteErasure({ userId: apiUserId, triggerReason: "USER_REQUEST" }).catch(() => {
-      // Stage Demo Fallback
-    });
+  const handleEraseData = (skipApiCall = false) => {
+    if (!skipApiCall) {
+      enqueueSync(() => apiExecuteErasure({ userId: apiUserId, triggerReason: "USER_REQUEST" }));
+    }
+    if (typeof window !== "undefined") {
+      try {
+        window.sessionStorage.removeItem(PROFILE_STORAGE_KEY);
+      } catch {
+        // Ignore storage errors.
+      }
+    }
     setSnapshot((prev) =>
       prev
         ? {
@@ -346,6 +364,13 @@ export function WorkstationClient() {
     if (isLoading) return;
     setIsLoading(true);
     try {
+      await pendingSyncRef.current;
+      if (snapshot?.customer.erasedAt) {
+        appendBlockedLedgerEntry();
+        toast.error("Blocked by GuardRO: Customer personal data has already been erased.");
+        return;
+      }
+
       const res = await fetch("/api/actions/third-party-share", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -458,7 +483,7 @@ export function WorkstationClient() {
                 onToggleConsent={(purpose, next) => handleToggleConsent(purpose, next)}
                 onTestMarketing={() => void handleTestMarketingSms()}
                 onSimulateRetention={handleSimulateRetention}
-                onExecuteErasure={handleEraseData}
+                onExecuteErasure={() => handleEraseData()}
                 onSimulateThirdPartyShare={() => void handleSimulateThirdPartyShare()}
                 lastThirdPartyShare={lastThirdPartyShare}
               />

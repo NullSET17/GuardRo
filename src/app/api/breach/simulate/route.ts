@@ -351,14 +351,15 @@ export async function POST(request: Request) {
 
     let activeUserEmails: string[] = [];
     let liveActiveUsersCount = 0;
+    let targetIsErased = false;
 
     if (db) {
-      const { data: activeRows } = await db
-        .from("users")
-        .select("id, email")
-        .is("erased_at", null)
-        .not("email", "is", null);
+      const [{ data: activeRows }, { data: targetRow }] = await Promise.all([
+        db.from("users").select("id, email").is("erased_at", null).not("email", "is", null),
+        db.from("users").select("erased_at").eq("id", scope.targetUserId).maybeSingle(),
+      ]);
 
+      targetIsErased = Boolean(targetRow && targetRow.erased_at !== null);
       if (Array.isArray(activeRows)) {
         liveActiveUsersCount = activeRows.length;
         activeUserEmails = activeRows
@@ -366,14 +367,17 @@ export async function POST(request: Request) {
           .filter(Boolean);
       }
     } else {
-      const demoActive = Array.from(getDemoStore().users.values()).filter(
+      const store = getDemoStore();
+      targetIsErased = Boolean(store.users.get(scope.targetUserId)?.erasedAt);
+      const demoActive = Array.from(store.users.values()).filter(
         (u) => !u.erasedAt && Boolean(u.email),
       );
       liveActiveUsersCount = demoActive.length;
       activeUserEmails = demoActive.map((u) => u.email as string);
     }
 
-    const explicitEmail = recipientEmail?.trim() || "";
+    // Never email an erased user — their PII has already been anonymized.
+    const explicitEmail = targetIsErased ? "" : recipientEmail?.trim() || "";
     const responderEmails = getResponderAlertEmails();
     const allAlertRecipients = normalizeEmailList([
       ...activeUserEmails,

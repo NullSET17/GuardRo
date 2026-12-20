@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import {
+  appendConsentHashLog,
   GENESIS_HASH,
   getDemoStore,
   GUIDANCE_ONLY_NOTICE,
@@ -78,6 +79,20 @@ export async function POST(request: Request) {
           .maybeSingle(),
       ]);
 
+      if (userRow && userRow.erased_at !== null) {
+        const logEntry = await appendConsentHashLog(db, {
+          userId,
+          purposeCode: "behavioral_analytics",
+          action: "BLOCKED_ACTION",
+        });
+        return fail(
+          403,
+          "Blocked by GuardRO: Customer personal data has already been erased — nothing to share.",
+          {},
+          { blocked: true, logEntry },
+        );
+      }
+
       if (userRow && userRow.erased_at === null) {
         if (!parsed.data.customerName && typeof userRow.full_name === "string") {
           customerName = userRow.full_name;
@@ -95,6 +110,19 @@ export async function POST(request: Request) {
     } else {
       const store = getDemoStore();
       const demoUser = store.users.get(userId);
+      if (demoUser?.erasedAt) {
+        const logEntry = await appendConsentHashLog(null, {
+          userId,
+          purposeCode: "behavioral_analytics",
+          action: "BLOCKED_ACTION",
+        });
+        return fail(
+          403,
+          "Blocked by GuardRO: Customer personal data has already been erased — nothing to share.",
+          {},
+          { blocked: true, logEntry },
+        );
+      }
       if (demoUser && !demoUser.erasedAt) {
         if (!parsed.data.customerName && demoUser.fullName) customerName = demoUser.fullName;
         if (!userEmail && demoUser.email) userEmail = demoUser.email;
