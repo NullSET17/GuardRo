@@ -2,9 +2,16 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
+import {
+  executeErasure as apiExecuteErasure,
+  simulateRetention as apiSimulateRetention,
+  testMarketingAction,
+  toggleConsent as apiToggleConsent,
+} from "@/lib/api-client";
 import { DEMO_SAMPLES, BLOCKED_MESSAGE, resolveUiState } from "@/lib/mock-data";
+import type { PurposeCode } from "@/types/api";
 import type { CustomerId, GovernanceSnapshot, Product, PurposeKey } from "@/types/domain";
-import { DemoLoginStep } from "./DemoLoginStep";
+import { DemoLoginStep, type DemoLoginProfile } from "./DemoLoginStep";
 import {
   PrivacyOnboardingStep,
   type OnboardingChoices,
@@ -18,6 +25,14 @@ import type { Language } from "./TopBar";
 
 const FOOTER_DISCLAIMER =
   "Guidance tool only — does not certify legal compliance. Cannot remotely erase data copies already transferred to external third parties.";
+
+const PROFILE_STORAGE_KEY = "nammacart_customer_profile";
+
+const PURPOSE_TO_API_CODE: Record<PurposeKey, PurposeCode> = {
+  promotional_sms: "marketing_sms",
+  order_delivery: "order_fulfillment",
+  click_analytics: "behavioral_analytics",
+};
 
 function nextDemoHash(prevHash: string, seed: string): string {
   let h1 = 0x811c9dc5;
@@ -37,6 +52,9 @@ export function WorkstationClient() {
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [activeTab, setActiveTab] = useState<ShopTab>("home");
   const [activeUserId, setActiveUserId] = useState<CustomerId>("user_402");
+  const [customerName, setCustomerName] = useState("Ananya Kulkarni");
+  const [customerPhone, setCustomerPhone] = useState("+91 99999 12402");
+  const [customerEmail, setCustomerEmail] = useState("ananya.kulkarni@example.in");
   const [language, setLanguage] = useState<Language>("en");
   const [snapshot, setSnapshot] = useState<GovernanceSnapshot | null>(DEMO_SAMPLES[0].snapshot);
   const [isLoading, setIsLoading] = useState(false);
@@ -44,16 +62,41 @@ export function WorkstationClient() {
 
   const uiState = resolveUiState({ isLoading, error, hasData: snapshot !== null });
 
-  const handleSelectUser = (userId: CustomerId) => {
+  const handleSelectUser = (userId: CustomerId, overrides?: Partial<DemoLoginProfile>) => {
     const found = DEMO_SAMPLES.find((s) => s.id === userId);
     if (!found) return;
+    const nextName = overrides?.customerName ?? found.snapshot.customer.fullName;
+    const nextPhone = overrides?.customerPhone ?? found.snapshot.customer.maskedPhone ?? "+91 99999 12402";
+    const nextEmail = overrides?.customerEmail ?? found.snapshot.customer.maskedEmail ?? "ananya.kulkarni@example.in";
+
     setActiveUserId(userId);
-    setSnapshot(found.snapshot);
-    toast.info(`Switched to ${found.snapshot.customer.fullName} (${userId})`);
+    setCustomerName(nextName);
+    setCustomerPhone(nextPhone);
+    setCustomerEmail(nextEmail);
+    setSnapshot({
+      ...found.snapshot,
+      customer: {
+        ...found.snapshot.customer,
+        fullName: nextName,
+        displayName: nextName,
+      },
+    });
+
+    if (typeof window !== "undefined") {
+      try {
+        window.sessionStorage.setItem(
+          PROFILE_STORAGE_KEY,
+          JSON.stringify({ userId, customerName: nextName, customerPhone: nextPhone, customerEmail: nextEmail }),
+        );
+      } catch {
+        // Ignore storage quota errors in private browsing.
+      }
+    }
+    toast.info(`Switched to ${nextName} (${userId})`);
   };
 
-  const handleDemoLogin = (userId: CustomerId) => {
-    handleSelectUser(userId);
+  const handleDemoLogin = (profile: DemoLoginProfile) => {
+    handleSelectUser(profile.userId, profile);
     setActiveTab("home");
     setStep(2);
   };
@@ -111,6 +154,15 @@ export function WorkstationClient() {
         ],
       };
     });
+
+    void apiToggleConsent({
+      userId: activeUserId,
+      purposeCode: PURPOSE_TO_API_CODE[purpose],
+      granted: nextGranted,
+    }).catch(() => {
+      // Stage Demo Fallback: local state already updated cleanly.
+    });
+
     if (!silent) {
       toast.success(`${purpose} ${nextGranted ? "ALLOWED" : "WITHDRAWN"}`);
     }
@@ -125,43 +177,83 @@ export function WorkstationClient() {
     toast.success("Privacy choices recorded to the SHA-256 audit chain");
   };
 
-  const handleTestMarketingSms = () => {
-    const smsConsent = snapshot?.consents.find((c) => c.purpose === "promotional_sms");
-    const isErased = Boolean(snapshot?.customer.erasedAt);
-    if (!smsConsent?.granted || isErased) {
-      setSnapshot((prev) => {
-        if (!prev) return prev;
-        const nowIso = new Date().toISOString();
-        const prevHash = prev.ledger.at(-1)?.currentHash ?? "0".repeat(64);
-        return {
-          ...prev,
-          ledger: [
-            ...prev.ledger,
-            {
-              id: prev.ledger.length + 1,
-              userId: prev.customer.id,
-              eventType: "BLOCKED_ACTION",
-              purpose: "promotional_sms",
-              payloadText: JSON.stringify({ outcome: BLOCKED_MESSAGE }),
-              hashedAt: nowIso,
-              previousHash: prevHash,
-              currentHash: nextDemoHash(prevHash, `${prev.customer.id}|BLOCKED_ACTION|${nowIso}`),
-            },
-          ],
-        };
+  const appendBlockedLedgerEntry = () => {
+    setSnapshot((prev) => {
+      if (!prev) return prev;
+      const nowIso = new Date().toISOString();
+      const prevHash = prev.ledger.at(-1)?.currentHash ?? "0".repeat(64);
+      return {
+        ...prev,
+        ledger: [
+          ...prev.ledger,
+          {
+            id: prev.ledger.length + 1,
+            userId: prev.customer.id,
+            eventType: "BLOCKED_ACTION",
+            purpose: "promotional_sms",
+            payloadText: JSON.stringify({ outcome: BLOCKED_MESSAGE }),
+            hashedAt: nowIso,
+            previousHash: prevHash,
+            currentHash: nextDemoHash(prevHash, `${prev.customer.id}|BLOCKED_ACTION|${nowIso}`),
+          },
+        ],
+      };
+    });
+  };
+
+  const handleTestMarketingSms = async () => {
+    if (isLoading) return;
+    setIsLoading(true);
+    try {
+      const response = await testMarketingAction({
+        userId: activeUserId,
+        customerName,
+        customerPhone,
+        recipientEmail: customerEmail,
       });
-      toast.error(BLOCKED_MESSAGE);
-      return;
+
+      if (!response.success) {
+        appendBlockedLedgerEntry();
+        toast.error(response.error || BLOCKED_MESSAGE);
+        return;
+      }
+
+      const channel = response.data.channel ?? "simulated_sms";
+      if (response.data.emailSent && response.data.telegramSent) {
+        toast.success(`200 OK — Sent via Gmail (${response.data.recipientEmail}) & Telegram`);
+      } else if (response.data.emailSent) {
+        toast.success(`200 OK — Sent via Gmail to ${response.data.recipientEmail}`);
+      } else if (response.data.telegramSent) {
+        toast.success("200 OK — Sent via Telegram Bot API");
+      } else {
+        toast.success(`200 OK — Promotional offer dispatched (${channel})`);
+      }
+    } catch {
+      const smsConsent = snapshot?.consents.find((c) => c.purpose === "promotional_sms");
+      const isErased = Boolean(snapshot?.customer.erasedAt);
+      if (!smsConsent?.granted || isErased) {
+        appendBlockedLedgerEntry();
+        toast.error(BLOCKED_MESSAGE);
+      } else {
+        toast.success("200 OK — Promotional offer dispatched (demo fallback)");
+      }
+    } finally {
+      setIsLoading(false);
     }
-    toast.success("200 OK — Promotional SMS dispatched");
   };
 
   const handleSimulateRetention = () => {
     toast.warning("1-Year Retention Expiry simulated — PII scheduled for anonymization");
+    void apiSimulateRetention({ userId: activeUserId }).catch(() => {
+      // Stage Demo Fallback
+    });
     handleEraseData();
   };
 
   const handleEraseData = () => {
+    void apiExecuteErasure({ userId: activeUserId, triggerReason: "USER_REQUEST" }).catch(() => {
+      // Stage Demo Fallback
+    });
     setSnapshot((prev) =>
       prev
         ? {
@@ -184,7 +276,7 @@ export function WorkstationClient() {
       <DemoLoginStep
         language={language}
         onToggleLanguage={setLanguage}
-        onSelectDemoUser={handleDemoLogin}
+        onContinue={handleDemoLogin}
       />
     );
   }
@@ -193,7 +285,7 @@ export function WorkstationClient() {
     return (
       <PrivacyOnboardingStep
         userId={activeUserId}
-        userName={snapshot?.customer.fullName ?? "Ananya Kulkarni"}
+        userName={customerName}
         language={language}
         onToggleLanguage={setLanguage}
         onBack={() => setStep(1)}
@@ -208,7 +300,7 @@ export function WorkstationClient() {
         activeTab={activeTab}
         onSelectTab={setActiveTab}
         activeUserId={activeUserId}
-        activeUserName={snapshot?.customer.fullName ?? "Ananya Kulkarni"}
+        activeUserName={customerName}
         isErased={Boolean(snapshot?.customer.erasedAt)}
         ordersCount={snapshot?.orders.length ?? 0}
         language={language}
@@ -228,7 +320,14 @@ export function WorkstationClient() {
             }}
           />
         )}
-        {uiState === "empty" && <EmptyStatePanel onSelectUser={handleDemoLogin} />}
+        {uiState === "empty" && (
+          <EmptyStatePanel
+            onSelectUser={(userId) => {
+              handleSelectUser(userId);
+              setStep(2);
+            }}
+          />
+        )}
         {uiState === "populated" && snapshot && (
           <>
             {activeTab === "home" && (
@@ -254,7 +353,7 @@ export function WorkstationClient() {
                 onToggleLanguage={setLanguage}
                 isLoading={isLoading}
                 onToggleConsent={(purpose, next) => handleToggleConsent(purpose, next)}
-                onTestMarketing={handleTestMarketingSms}
+                onTestMarketing={() => void handleTestMarketingSms()}
                 onSimulateRetention={handleSimulateRetention}
                 onExecuteErasure={handleEraseData}
               />

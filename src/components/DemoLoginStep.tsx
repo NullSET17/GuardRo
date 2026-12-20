@@ -1,22 +1,54 @@
 "use client";
 
+import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
   Languages,
+  Mail,
+  Phone,
   ShieldAlert,
   ShieldCheck,
   ShoppingBag,
+  Sparkles,
   User,
 } from "lucide-react";
 import type { CustomerId } from "@/types/domain";
 import type { Language } from "./TopBar";
 
+export interface DemoLoginProfile {
+  userId: CustomerId;
+  customerName: string;
+  customerPhone: string;
+  customerEmail: string;
+}
+
 interface DemoLoginStepProps {
   language: Language;
   onToggleLanguage: (lang: Language) => void;
-  onSelectDemoUser: (userId: CustomerId) => void;
+  onContinue: (profile: DemoLoginProfile) => void;
 }
+
+const DEMO_PROFILES: Record<CustomerId, DemoLoginProfile> = {
+  user_402: {
+    userId: "user_402",
+    customerName: "Ananya Kulkarni",
+    customerPhone: "+91 99999 12402",
+    customerEmail: "ananya.kulkarni@example.in",
+  },
+  user_108: {
+    userId: "user_108",
+    customerName: "Rohan Verma",
+    customerPhone: "+91 99999 12108",
+    customerEmail: "rohan.verma@example.in",
+  },
+  user_315: {
+    userId: "user_315",
+    customerName: "Meera Nair",
+    customerPhone: "+91 99999 12315",
+    customerEmail: "meera.nair@example.in",
+  },
+};
 
 const NEXT_LANGUAGE: Record<Language, Language> = { en: "hi", hi: "kn", kn: "en" };
 const LANGUAGE_LABEL: Record<Language, string> = {
@@ -31,8 +63,32 @@ const FOOTER_DISCLAIMER =
 export function DemoLoginStep({
   language,
   onToggleLanguage,
-  onSelectDemoUser,
+  onContinue,
 }: DemoLoginStepProps) {
+  const [selectedUserId, setSelectedUserId] = useState<CustomerId>("user_402");
+  const [customerName, setCustomerName] = useState(DEMO_PROFILES.user_402.customerName);
+  const [customerPhone, setCustomerPhone] = useState(DEMO_PROFILES.user_402.customerPhone);
+  const [customerEmail, setCustomerEmail] = useState(DEMO_PROFILES.user_402.customerEmail);
+
+  const applyDemoProfile = (userId: CustomerId) => {
+    const profile = DEMO_PROFILES[userId];
+    setSelectedUserId(profile.userId);
+    setCustomerName(profile.customerName);
+    setCustomerPhone(profile.customerPhone);
+    setCustomerEmail(profile.customerEmail);
+  };
+
+  const handleSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    const fallback = DEMO_PROFILES[selectedUserId];
+    onContinue({
+      userId: selectedUserId,
+      customerName: customerName.trim() || fallback.customerName,
+      customerPhone: customerPhone.trim() || fallback.customerPhone,
+      customerEmail: customerEmail.trim() || fallback.customerEmail,
+    });
+  };
+
   return (
     <div className="bg-shopbharat-royal flex min-h-dvh flex-col text-white">
       {/* Minimal Top Bar */}
@@ -44,7 +100,11 @@ export function DemoLoginStep({
           <span className="flex flex-col leading-tight">
             <span className="text-lg font-bold tracking-tight text-white">NammaCart</span>
             <span className="text-[11px] font-medium text-white/70">
-              {language === "hi" ? "भारतीय D2C स्टोर" : "Indian D2C Store"}
+              {language === "hi"
+                ? "भारतीय D2C स्टोर"
+                : language === "kn"
+                  ? "ಭಾರತೀಯ D2C ಸ್ಟೋರ್"
+                  : "Indian D2C Store"}
             </span>
           </span>
         </div>
@@ -68,75 +128,145 @@ export function DemoLoginStep({
         </div>
       </header>
 
-      {/* Centered Fast Demo Login Card */}
-      <main className="flex flex-1 items-center justify-center px-4 py-10 sm:px-6">
-        <section className="w-full max-w-md rounded-3xl border border-white/15 bg-white p-6 text-text-primary shadow-[0_24px_80px_rgba(12,6,28,0.55)] sm:p-8">
+      {/* Centered Customer Login Card */}
+      <main className="flex flex-1 items-center justify-center px-4 py-8 sm:px-6">
+        <section className="w-full max-w-lg rounded-3xl border border-white/15 bg-white p-6 text-text-primary shadow-[0_24px_80px_rgba(12,6,28,0.55)] sm:p-8">
           <div className="flex flex-col items-center text-center">
             <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#f3ecff] text-[#3b1d8c] ring-1 ring-[#673de6]/20">
               <ShoppingBag className="h-6 w-6" />
             </span>
 
-            <span className="mt-4 rounded-full bg-[#f4f5ff] px-3 py-1 font-mono text-[11px] font-semibold uppercase tracking-wider text-[#3b1d8c]">
-              Step 1 of 3 · Fast Demo Login
+            <span className="mt-3 rounded-full bg-[#f4f5ff] px-3 py-1 font-mono text-[11px] font-semibold uppercase tracking-wider text-[#3b1d8c]">
+              Step 1 of 3 · Customer Sign-In
             </span>
 
-            <h1 className="mt-3 text-2xl font-bold tracking-tight text-[#1e1042]">
-              {language === "hi" ? "NammaCart में साइन इन करें" : "Welcome to NammaCart"}
+            <h1 className="mt-2.5 text-2xl font-bold tracking-tight text-[#1e1042]">
+              {language === "hi"
+                ? "NammaCart में साइन इन करें"
+                : language === "kn"
+                  ? "NammaCart ಗೆ ಸೈನ್ ಇನ್ ಮಾಡಿ"
+                  : "Welcome to NammaCart"}
             </h1>
 
-            <p className="mt-2 text-sm leading-relaxed text-text-secondary">
-              {language === "hi"
-                ? "बिना पासवर्ड के एक क्लिक में डेमो खाते से आगे बढ़ें और अपनी गोपनीयता सेटिंग्स चुनें।"
-                : "Choose a demo customer to continue instantly with no password required. Next, you will review point-by-point privacy choices."}
+            <p className="mt-1.5 text-sm text-text-secondary">
+              Use Fast Demo Auto-Fill or enter your own email address to receive live Promotional
+              Offers and Breach Alerts during the demo.
             </p>
           </div>
 
-          <div className="mt-6 flex flex-col gap-3">
+          {/* Fast Demo Auto-Fill Chips */}
+          <div className="mt-5 flex flex-col gap-2">
+            <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-text-secondary">
+              <Sparkles className="h-3.5 w-3.5 text-[#673de6]" />
+              Fast Demo Auto-Fill
+            </span>
+
             <button
               type="button"
-              onClick={() => onSelectDemoUser("user_402")}
-              className="inline-flex min-h-12 w-full items-center justify-between gap-2 rounded-2xl bg-[#673de6] px-5 text-sm font-semibold text-white shadow-[0_8px_24px_rgba(103,61,230,0.35)] transition-colors hover:bg-[#5025d1] focus-visible:ring-2 focus-visible:ring-[#673de6] focus-visible:outline-none"
+              onClick={() => applyDemoProfile("user_402")}
+              className={`inline-flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border px-3.5 text-left text-xs font-semibold transition-colors md:min-h-9 ${
+                selectedUserId === "user_402"
+                  ? "border-[#673de6] bg-[#f4f5ff] text-[#1e1042]"
+                  : "border-border-subtle bg-[#f8f9fd] text-text-primary hover:border-[#673de6]/40"
+              }`}
             >
-              <span>Continue as Ananya Kulkarni (user_402)</span>
-              <ArrowRight className="h-4 w-4 shrink-0" />
-            </button>
-
-            <div className="flex items-center gap-2 py-1">
-              <span className="h-px flex-1 bg-border-subtle" />
-              <span className="font-mono text-[11px] font-medium uppercase tracking-wider text-text-secondary">
-                Other Demo Accounts
+              <span className="break-words">
+                Ananya Kulkarni • +91 99999 12402 • ananya.kulkarni@example.in (user_402)
               </span>
-              <span className="h-px flex-1 bg-border-subtle" />
-            </div>
+            </button>
 
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <button
                 type="button"
-                onClick={() => onSelectDemoUser("user_108")}
-                className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-border-subtle bg-[#f8f9fd] px-3 text-xs font-semibold text-[#1e1042] transition-colors hover:border-[#673de6]/40 hover:bg-[#f4f5ff] focus-visible:ring-2 focus-visible:ring-[#673de6] focus-visible:outline-none"
+                onClick={() => applyDemoProfile("user_108")}
+                className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition-colors md:min-h-9 ${
+                  selectedUserId === "user_108"
+                    ? "border-[#673de6] bg-[#f4f5ff] text-[#1e1042]"
+                    : "border-border-subtle bg-[#f8f9fd] text-text-primary hover:border-[#673de6]/40"
+                }`}
               >
                 <User className="h-3.5 w-3.5 shrink-0 text-[#673de6]" />
-                <span>Rohan Verma (user_108)</span>
+                <span>Rohan Verma • user_108</span>
               </button>
 
               <button
                 type="button"
-                onClick={() => onSelectDemoUser("user_315")}
-                className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-border-subtle bg-[#f8f9fd] px-3 text-xs font-semibold text-[#1e1042] transition-colors hover:border-[#673de6]/40 hover:bg-[#f4f5ff] focus-visible:ring-2 focus-visible:ring-[#673de6] focus-visible:outline-none"
+                onClick={() => applyDemoProfile("user_315")}
+                className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition-colors md:min-h-9 ${
+                  selectedUserId === "user_315"
+                    ? "border-[#673de6] bg-[#f4f5ff] text-[#1e1042]"
+                    : "border-border-subtle bg-[#f8f9fd] text-text-primary hover:border-[#673de6]/40"
+                }`}
               >
                 <User className="h-3.5 w-3.5 shrink-0 text-[#673de6]" />
-                <span>Meera Nair (user_315)</span>
+                <span>Meera Nair • user_315</span>
               </button>
             </div>
           </div>
 
-          <div className="mt-6 flex items-center justify-center gap-1.5 text-xs text-text-secondary">
+          {/* Full Name, Phone Number & Email Address Form */}
+          <form onSubmit={handleSubmit} className="mt-5 flex flex-col gap-3">
+            <label className="flex flex-col gap-1">
+              <span className="text-xs font-semibold text-[#1e1042]">Full Name</span>
+              <div className="flex items-center gap-2 rounded-xl border border-border-subtle bg-[#f8f9fd] px-3 focus-within:border-[#673de6] focus-within:bg-white">
+                <User className="h-4 w-4 shrink-0 text-text-secondary" />
+                <input
+                  type="text"
+                  required
+                  value={customerName}
+                  onChange={(e) => setCustomerName(e.target.value)}
+                  placeholder="Ananya Kulkarni"
+                  className="min-h-11 w-full min-w-0 bg-transparent text-base text-text-primary placeholder:text-text-secondary/60 focus:outline-none md:min-h-9 md:text-sm"
+                />
+              </div>
+            </label>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <label className="flex flex-col gap-1">
+                <span className="text-xs font-semibold text-[#1e1042]">Phone Number</span>
+                <div className="flex items-center gap-2 rounded-xl border border-border-subtle bg-[#f8f9fd] px-3 focus-within:border-[#673de6] focus-within:bg-white">
+                  <Phone className="h-4 w-4 shrink-0 text-text-secondary" />
+                  <input
+                    type="tel"
+                    required
+                    value={customerPhone}
+                    onChange={(e) => setCustomerPhone(e.target.value)}
+                    placeholder="+91 99999 12402"
+                    className="min-h-11 w-full min-w-0 bg-transparent text-base text-text-primary placeholder:text-text-secondary/60 focus:outline-none md:min-h-9 md:text-sm"
+                  />
+                </div>
+              </label>
+
+              <label className="flex flex-col gap-1">
+                <span className="text-xs font-semibold text-[#1e1042]">Email Address</span>
+                <div className="flex items-center gap-2 rounded-xl border border-border-subtle bg-[#f8f9fd] px-3 focus-within:border-[#673de6] focus-within:bg-white">
+                  <Mail className="h-4 w-4 shrink-0 text-text-secondary" />
+                  <input
+                    type="email"
+                    required
+                    value={customerEmail}
+                    onChange={(e) => setCustomerEmail(e.target.value)}
+                    placeholder="you@example.com"
+                    className="min-h-11 w-full min-w-0 bg-transparent text-base text-text-primary placeholder:text-text-secondary/60 focus:outline-none md:min-h-9 md:text-sm"
+                  />
+                </div>
+              </label>
+            </div>
+
+            <button
+              type="submit"
+              className="mt-2 inline-flex min-h-12 w-full items-center justify-between gap-2 rounded-2xl bg-[#673de6] px-5 text-sm font-semibold text-white shadow-[0_8px_24px_rgba(103,61,230,0.35)] transition-colors hover:bg-[#5025d1] focus-visible:ring-2 focus-visible:ring-[#673de6] focus-visible:outline-none"
+            >
+              <span>
+                Continue as {customerName.trim() || "Customer"} ({selectedUserId})
+              </span>
+              <ArrowRight className="h-4 w-4 shrink-0" />
+            </button>
+          </form>
+
+          <div className="mt-5 flex items-center justify-center gap-1.5 text-xs text-text-secondary">
             <ShieldCheck className="h-4 w-4 shrink-0 text-[#00b090]" />
-            <span>
-              {language === "hi"
-                ? "कोई पूर्व-चयनित सहमति नहीं — अगली स्क्रीन पर स्वयं चुनें"
-                : "No pre-ticked consents — you decide on the next screen"}
-            </span>
+            <span>No pre-ticked consents — you decide on the next screen</span>
           </div>
         </section>
       </main>

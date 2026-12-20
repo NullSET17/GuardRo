@@ -197,6 +197,9 @@ export async function sendMarketingAction(
   throw httpError(status, body);
 }
 
+/** Alias for {@link sendMarketingAction} accepting `{ userId, customerName, customerPhone, recipientEmail }`. */
+export const testMarketingAction = sendMarketingAction;
+
 /** `POST /api/erasure/execute` — foreign-key-safe 2-layer erasure and signed certificate. */
 export async function executeErasure(payload: ErasureExecuteRequest, options?: EndpointCallOptions): Promise<ErasureExecuteResponse> {
   const raw = await postEnvelope<unknown, ErasureExecuteRequest>("/api/erasure/execute", payload, options);
@@ -522,7 +525,17 @@ function normalizeMarketingActionResponse(value: unknown, fallbackUserId: string
   if (value.success === true) {
     const recipientPhone = readString(value.data.recipientPhone) ?? readString(value.data.recipient_phone);
     if (value.data.sent === true && recipientPhone !== undefined) {
-      return { success: true, data: { sent: true, recipientPhone } };
+      return {
+        success: true,
+        data: {
+          sent: true,
+          recipientPhone,
+          channel: readString(value.data.channel),
+          emailSent: typeof value.data.emailSent === "boolean" ? value.data.emailSent : undefined,
+          telegramSent: typeof value.data.telegramSent === "boolean" ? value.data.telegramSent : undefined,
+          recipientEmail: readNullableString(value.data.recipientEmail),
+        },
+      };
     }
     return null;
   }
@@ -882,11 +895,15 @@ function normalizeRetentionResult(
 function normalizeBreachResult(
   value: unknown,
   fallbackAttackType: BreachAttackType,
-): { incident: BreachIncidentRecord } | null {
+): { incident: BreachIncidentRecord; emailSent?: boolean; recipientEmail?: string | null } | null {
   if (!isRecord(value)) return null;
   const incident = normalizeBreachIncident(value.incident ?? value, fallbackAttackType);
   if (incident === null) return null;
-  return { incident };
+  return {
+    incident,
+    emailSent: typeof value.emailSent === "boolean" ? value.emailSent : undefined,
+    recipientEmail: readNullableString(value.recipientEmail),
+  };
 }
 
 function readString(value: unknown): string | undefined {

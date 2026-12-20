@@ -328,12 +328,19 @@ export type ConsentToggleResponse = ApiResponse<ConsentToggleResult>;
 export interface MarketingActionRequest {
   userId: string;
   campaignText?: string;
+  customerName?: string;
+  customerPhone?: string;
+  recipientEmail?: string;
 }
 
 /** `200` when `consents.granted` is true for `marketing_sms` and the user is not erased. */
 export interface MarketingActionAllowed {
   sent: true;
   recipientPhone: string;
+  channel?: string;
+  emailSent?: boolean;
+  telegramSent?: boolean;
+  recipientEmail?: string | null;
 }
 
 export interface MarketingActionAllowedResponse {
@@ -404,11 +411,14 @@ export type RetentionSimulateResponse = ApiResponse<RetentionSimulateResult>;
 export interface BreachSimulateRequest {
   attackType: BreachAttackType;
   targetUserId?: string;
+  recipientEmail?: string;
 }
 
 /** `POST /api/breach/simulate` success `data`. */
 export interface BreachSimulateResult {
   incident: BreachIncidentRecord;
+  emailSent?: boolean;
+  recipientEmail?: string | null;
 }
 
 export type BreachSimulateResponse = ApiResponse<BreachSimulateResult>;

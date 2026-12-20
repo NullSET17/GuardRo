@@ -1,13 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, Copy, ShieldAlert, RotateCcw } from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { toast } from "sonner";
+import { simulateBreach as apiSimulateBreach } from "@/lib/api-client";
 import { DISCLAIMERS, FALLBACK_INCIDENT, resolveUiState } from "@/lib/mock-data";
-import type { BreachIncident } from "@/types/domain";
+import type { BreachIncident, PersonalField } from "@/types/domain";
 import { ErrorStatePanel, SkeletonLoadingPanel } from "./UiStateViews";
 import { ExportControls } from "./ExportControls";
 
@@ -19,24 +20,83 @@ export function IncidentsClient() {
 
   const uiState = resolveUiState({ isLoading, error, hasData: incident !== null });
 
-  const simulateBreach = (scenario: "bulk_export" | "unauthorized_scrape") => {
+  const simulateBreach = useCallback(async (scenario: "bulk_export" | "unauthorized_scrape") => {
+    if (isLoading) return;
     setIsLoading(true);
     setError(null);
-    setTimeout(() => {
-      const rows = scenario === "bulk_export" ? 500 : 187;
-      setIncident({
-        ...FALLBACK_INCIDENT,
-        id: `INC-${Math.floor(1000 + Math.random() * 9000)}`,
-        scenario,
-        rowsRead: rows,
-        exposedCustomerCount: rows,
-        severity: scenario === "bulk_export" ? "critical" : "high",
-        detectedAt: new Date().toISOString(),
-      });
+
+    let targetUserId = "user_402";
+    let recipientEmail: string | undefined;
+    if (typeof window !== "undefined") {
+      try {
+        const saved = window.sessionStorage.getItem("nammacart_customer_profile");
+        if (saved) {
+          const parsed = JSON.parse(saved) as { userId?: string; customerEmail?: string };
+          if (parsed.userId) targetUserId = parsed.userId;
+          if (parsed.customerEmail) recipientEmail = parsed.customerEmail;
+        }
+      } catch {
+        // Ignore malformed sessionStorage
+      }
+    }
+
+    const attackType = scenario === "bulk_export" ? "BULK_USER_EXPORT" : "UNAUTHORIZED_FIELD_SCRAPE";
+
+    try {
+      const res = await apiSimulateBreach({ attackType, targetUserId, recipientEmail });
+      if (res.success && res.data?.incident) {
+        const inc = res.data.incident;
+        const allowedFields: readonly PersonalField[] = [
+          "phone",
+          "email",
+          "address",
+          "analytics_events",
+          "full_name",
+        ];
+        const mappedFields = inc.exposedFields.filter((f): f is PersonalField =>
+          (allowedFields as readonly string[]).includes(f),
+        );
+        setIncident({
+          ...FALLBACK_INCIDENT,
+          id: inc.incidentCode,
+          scenario,
+          rowsRead: inc.exposedUsersCount,
+          exposedCustomerCount: inc.exposedUsersCount,
+          exposedFields: mappedFields.length > 0 ? mappedFields : ["email", "phone", "address"],
+          severity: inc.severity === "CRITICAL" ? "critical" : "high",
+          detectedAt: inc.createdAt,
+          userAlert: inc.userPlainAlert,
+          regulatorDraft: inc.regulatorReportDraft,
+        });
+        if (res.data.emailSent && res.data.recipientEmail) {
+          toast.warning(`Breach simulated — alert emailed to ${res.data.recipientEmail}`);
+        } else {
+          toast.warning(
+            `Simulated ${scenario === "bulk_export" ? "Bulk User Export" : "Unauthorized Field Scrape"}`,
+          );
+        }
+        return;
+      }
+    } catch {
+      // Stage Demo Fallback below
+    } finally {
       setIsLoading(false);
-      toast.warning(`Simulated ${scenario === "bulk_export" ? "Bulk User Export" : "Unauthorized Field Scrape"}`);
-    }, 300);
-  };
+    }
+
+    const rows = scenario === "bulk_export" ? 500 : 187;
+    setIncident({
+      ...FALLBACK_INCIDENT,
+      id: `INC-${Math.floor(1000 + Math.random() * 9000)}`,
+      scenario,
+      rowsRead: rows,
+      exposedCustomerCount: rows,
+      severity: scenario === "bulk_export" ? "critical" : "high",
+      detectedAt: new Date().toISOString(),
+    });
+    toast.warning(
+      `Simulated ${scenario === "bulk_export" ? "Bulk User Export" : "Unauthorized Field Scrape"} (demo fallback)`,
+    );
+  }, [isLoading]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -44,7 +104,7 @@ export function IncidentsClient() {
       const isInput = target?.tagName === "INPUT" || target?.tagName === "TEXTAREA";
       if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && !isLoading) {
         e.preventDefault();
-        simulateBreach("bulk_export");
+        void simulateBreach("bulk_export");
         return;
       }
       if (e.key === "Escape" && !isLoading && !isInput) {
@@ -55,7 +115,7 @@ export function IncidentsClient() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [isLoading]);
+  }, [isLoading, simulateBreach]);
 
   const copyText = async (label: string, text: string) => {
     try {
