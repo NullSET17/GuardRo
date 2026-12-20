@@ -29,6 +29,13 @@ interface ShopNavbarProps {
   isLoading: boolean;
 }
 
+const NEXT_LANGUAGE: Record<Language, Language> = { en: "hi", hi: "kn", kn: "en" };
+const LANGUAGE_BADGE: Record<Language, string> = {
+  en: "EN",
+  hi: "हिन्दी",
+  kn: "ಕನ್ನಡ",
+};
+
 export function ShopNavbar({
   activeTab,
   onSelectTab,
@@ -42,16 +49,25 @@ export function ShopNavbar({
   isLoading,
 }: ShopNavbarProps) {
   const navItems: { id: ShopTab; label: string; icon: typeof Home; badge?: number }[] = [
-    { id: "home", label: language === "hi" ? "होम" : "Home", icon: Home },
+    {
+      id: "home",
+      label: language === "hi" ? "होम" : language === "kn" ? "ಮುಖಪುಟ" : "Home",
+      icon: Home,
+    },
     {
       id: "orders",
-      label: language === "hi" ? "ऑर्डर" : "Orders",
+      label: language === "hi" ? "ऑर्डर" : language === "kn" ? "ಆರ್ಡರ್‌ಗಳು" : "Orders",
       icon: Package,
       badge: ordersCount,
     },
     {
       id: "privacy",
-      label: language === "hi" ? "गोपनीयता सेटिंग्स" : "Privacy Settings",
+      label:
+        language === "hi"
+          ? "गोपनीयता सेटिंग्स"
+          : language === "kn"
+            ? "ಗೌಪ್ಯತೆ ಸೆಟ್ಟಿಂಗ್‌ಗಳು"
+            : "Privacy Settings",
       icon: ShieldCheck,
     },
   ];
@@ -139,11 +155,11 @@ export function ShopNavbar({
           <button
             type="button"
             disabled={isLoading}
-            onClick={() => onToggleLanguage(language === "en" ? "hi" : "en")}
+            onClick={() => onToggleLanguage(NEXT_LANGUAGE[language])}
             className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-white/10 px-3 text-sm font-semibold text-white ring-1 ring-white/20 backdrop-blur-md transition-colors hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:outline-none disabled:opacity-50 md:min-h-9"
           >
             <Languages className="h-4 w-4 shrink-0" />
-            <span>{language === "en" ? "EN / हिन्दी" : "हिन्दी / EN"}</span>
+            <span>{LANGUAGE_BADGE[language]}</span>
           </button>
 
           <Link

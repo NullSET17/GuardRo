@@ -25,27 +25,126 @@ export const DISCLAIMERS = {
 
 export const BLOCKED_MESSAGE = "403 Blocked by GuardRO Middleware";
 
+export interface SignatureProduct {
+  displaySku: string;
+  orderSku: Product["sku"];
+  name: string;
+  nameHi: string;
+  nameKn: string;
+  category: string;
+  categoryHi: string;
+  categoryKn: string;
+  description: string;
+  descriptionHi: string;
+  descriptionKn: string;
+  priceInr: number;
+  imageUrl: string;
+}
+
+export const SIGNATURE_PRODUCTS: readonly SignatureProduct[] = [
+  {
+    displaySku: "SB-COFFEE-499",
+    orderSku: "SB-COFFEE-499",
+    name: "South Indian Filter Coffee Kit",
+    nameHi: "साउथ इंडियन फ़िल्टर कॉफ़ी किट",
+    nameKn: "ದಕ್ಷಿಣ ಭಾರತೀಯ ಫಿಲ್ಟರ್ ಕಾಫಿ ಕಿಟ್",
+    category: "Artisanal Pantry",
+    categoryHi: "आर्टिसनल पैंट्री",
+    categoryKn: "ಕಲಾತ್ಮಕ ಪ್ಯಾಂಟ್ರಿ",
+    description: "Chikmagalur roast blend with brass South Indian decoction brewer.",
+    descriptionHi: "चिकमगलूर रोस्ट कॉफ़ी और पारंपरिक पीतल फ़िल्टर सेट।",
+    descriptionKn: "ಚಿಕ್ಕಮಗಳೂರು ರೋಸ್ಟ್ ಕಾಫಿ ಮತ್ತು ಸಾಂಪ್ರದಾಯಿಕ ಹಿತ್ತಾಳೆ ಫಿಲ್ಟರ್.",
+    priceInr: 499,
+    imageUrl: "https://images.unsplash.com/photo-1559056199-641a0ac8b55e?w=800&q=80",
+  },
+  {
+    displaySku: "SB-KURTA-1299",
+    orderSku: "SB-KURTA-1299",
+    name: "Handloom Cotton Kurta",
+    nameHi: "हथकरघा सूती कुर्ता",
+    nameKn: "ಕೈಮಗ್ಗದ ಹತ್ತಿ ಕುರ್ತಾ",
+    category: "Handcrafted Apparel",
+    categoryHi: "हस्तनिर्मित परिधान",
+    categoryKn: "ಕೈಮಗ್ಗದ ಉಡುಪು",
+    description: "Breathable handspun cotton tailored for all-season everyday wear.",
+    descriptionHi: "हर मौसम के लिए आरामदायक शुद्ध हथकरघा सूती कुर्ता।",
+    descriptionKn: "ಎಲ್ಲಾ ಋತುಗಳಿಗೆ ಸೂಕ್ತವಾದ ಶುದ್ಧ ಕೈಮಗ್ಗದ ಹತ್ತಿ ಕುರ್ತಾ.",
+    priceInr: 1299,
+    imageUrl: "https://images.unsplash.com/photo-1596755094514-f87e34085b2c?w=800&q=80",
+  },
+  {
+    displaySku: "SB-DIYA-799",
+    orderSku: "SB-DIYA-799",
+    name: "Handcrafted Brass Diya Set",
+    nameHi: "हस्तनिर्मित पीतल दीया सेट",
+    nameKn: "ಕೈಯಿಂದ ಮಾಡಿದ ಹಿತ್ತಾಳೆ ದೀಪಗಳ ಸೆಟ್",
+    category: "Home & Festive",
+    categoryHi: "होम और फेस्टिव",
+    categoryKn: "ಮನೆ ಮತ್ತು ಹಬ್ಬ",
+    description: "Set of 4 handcrafted Moradabad brass lamps for festive evenings.",
+    descriptionHi: "त्योहारों के लिए मुरादाबाद कारीगरों द्वारा निर्मित 4 पीतल के दीये।",
+    descriptionKn: "ಹಬ್ಬದ ಸಂಜೆಗಳಿಗಾಗಿ ಕುಶಲಕರ್ಮಿಗಳು ತಯಾರಿಸಿದ 4 ಹಿತ್ತಾಳೆ ದೀಪಗಳು.",
+    priceInr: 799,
+    imageUrl: "https://images.unsplash.com/photo-1605810230434-7631ac76ec81?w=800&q=80",
+  },
+  {
+    displaySku: "SB-CHAI-599",
+    orderSku: "SB-COFFEE-499",
+    name: "Terracotta Chai Kulhad Set",
+    nameHi: "टेराकोटा चाय कुल्हड़ सेट",
+    nameKn: "ಟೆರಾಕೋಟಾ ಚಹಾ ಕುಲ್ಹಡ್ ಸೆಟ್",
+    category: "Artisanal Pantry",
+    categoryHi: "आर्टिसनल पैंट्री",
+    categoryKn: "ಕಲಾತ್ಮಕ ಪ್ಯಾಂಟ್ರಿ",
+    description: "Earthy kulhad-inspired cup and saucer set fired by Jaipur artisans.",
+    descriptionHi: "जयपुर कारीगरों द्वारा तैयार मिट्टी के पारंपरिक चाय कुल्हड़ सेट।",
+    descriptionKn: "ಜೈಪುರ ಕುಶಲಕರ್ಮಿಗಳು ತಯಾರಿಸಿದ ಸಾಂಪ್ರದಾಯಿಕ ಮಣ್ಣಿನ ಚಹಾ ಕಪ್ ಸೆಟ್.",
+    priceInr: 599,
+    imageUrl: "https://images.unsplash.com/photo-1544787219-7f47ccb76574?w=800&q=80",
+  },
+];
+
+export const KANNADA_CONSENT_COPY: Readonly<
+  Record<PurposeKey, { title: string; plainLanguage: string }>
+> = {
+  promotional_sms: {
+    title: "ಪ್ರಚಾರ ಎಸ್‌ಎಂಎಸ್",
+    plainLanguage:
+      "ನಿಮಗೆ ರಿಯಾಯಿತಿ ಕೊಡುಗೆಗಳನ್ನು ಕಳುಹಿಸಲು ಮಾತ್ರ ನಿಮ್ಮ ಫೋನ್ ಸಂಖ್ಯೆಯನ್ನು ಬಳಸುತ್ತೇವೆ. ಇದನ್ನು ಯಾವಾಗ ಬೇಕಾದರೂ ನಿಲ್ಲಿಸಬಹುದು — ಆರ್ಡರ್‌ಗಳಿಗೆ ತೊಂದರೆಯಾಗುವುದಿಲ್ಲ.",
+  },
+  order_delivery: {
+    title: "ಆರ್ಡರ್ ಡೆಲಿವರಿ ಮತ್ತು ರಸೀದಿಗಳು",
+    plainLanguage:
+      "ನಿಮ್ಮ ಆರ್ಡರ್‌ಗಳನ್ನು ತಲುಪಿಸಲು ಮತ್ತು ರಸೀದಿಗಳನ್ನು ಕಳುಹಿಸಲು ಮಾತ್ರ ನಿಮ್ಮ ಇಮೇಲ್ ಮತ್ತು ವಿಳಾಸವನ್ನು ಬಳಸುತ್ತೇವೆ.",
+  },
+  click_analytics: {
+    title: "ಬ್ರೌಸಿಂಗ್ ಮತ್ತು ಕ್ಲಿಕ್ ವಿಶ್ಲೇಷಣೆ",
+    plainLanguage:
+      "ಸ್ಟೋರ್ ಅನುಭವವನ್ನು ಸುಧಾರಿಸಲು ನೀವು ಕ್ಲಿಕ್ ಮಾಡುವ ಕ್ರಿಯೆಗಳನ್ನು ಮಾತ್ರ ದಾಖಲಿಸುತ್ತೇವೆ. ಜಾಹೀರಾತುಗಳಿಲ್ಲ, ಡೇಟಾ ಮಾರಾಟವಿಲ್ಲ.",
+  },
+};
+
 export const PRODUCTS: readonly Product[] = [
   {
     sku: "SB-COFFEE-499",
-    name: "Filter Coffee Kit",
-    nameHi: "फ़िल्टर कॉफ़ी किट",
+    name: "South Indian Filter Coffee Kit",
+    nameHi: "साउथ इंडियन फ़िल्टर कॉफ़ी किट",
     priceInr: 499,
-    imageUrl: "https://placehold.co/480x360/png?text=Filter+Coffee+Kit",
+    imageUrl: "https://images.unsplash.com/photo-1559056199-641a0ac8b55e?w=800&q=80",
   },
   {
     sku: "SB-KURTA-1299",
     name: "Handloom Cotton Kurta",
     nameHi: "हथकरघा सूती कुर्ता",
     priceInr: 1299,
-    imageUrl: "https://placehold.co/480x360/png?text=Handloom+Kurta",
+    imageUrl: "https://images.unsplash.com/photo-1596755094514-f87e34085b2c?w=800&q=80",
   },
   {
     sku: "SB-DIYA-799",
-    name: "Brass Diya Set",
-    nameHi: "पीतल दीया सेट",
+    name: "Handcrafted Brass Diya Set",
+    nameHi: "हस्तनिर्मित पीतल दीया सेट",
     priceInr: 799,
-    imageUrl: "https://placehold.co/480x360/png?text=Brass+Diya+Set",
+    imageUrl: "https://images.unsplash.com/photo-1605810230434-7631ac76ec81?w=800&q=80",
   },
 ];
 

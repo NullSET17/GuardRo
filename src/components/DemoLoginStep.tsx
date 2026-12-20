@@ -18,6 +18,13 @@ interface DemoLoginStepProps {
   onSelectDemoUser: (userId: CustomerId) => void;
 }
 
+const NEXT_LANGUAGE: Record<Language, Language> = { en: "hi", hi: "kn", kn: "en" };
+const LANGUAGE_LABEL: Record<Language, string> = {
+  en: "EN · हिन्दी · ಕನ್ನಡ",
+  hi: "हिन्दी · ಕನ್ನಡ · EN",
+  kn: "ಕನ್ನಡ · EN · हिन्दी",
+};
+
 const FOOTER_DISCLAIMER =
   "Guidance tool only — does not certify legal compliance. Cannot remotely erase data copies already transferred to external third parties.";
 
@@ -45,11 +52,11 @@ export function DemoLoginStep({
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => onToggleLanguage(language === "en" ? "hi" : "en")}
+            onClick={() => onToggleLanguage(NEXT_LANGUAGE[language])}
             className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-white/10 px-3.5 text-sm font-semibold text-white ring-1 ring-white/20 backdrop-blur-md transition-colors hover:bg-white/20 md:min-h-9"
           >
             <Languages className="h-4 w-4 shrink-0" />
-            <span>{language === "en" ? "EN / हिन्दी" : "हिन्दी / EN"}</span>
+            <span>{LANGUAGE_LABEL[language]}</span>
           </button>
           <Link
             href="/incidents"

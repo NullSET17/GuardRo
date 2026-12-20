@@ -1,7 +1,13 @@
 "use client";
 
-import { Check, Volume2 } from "lucide-react";
-import { CONSENT_PURPOSES } from "@/lib/mock-data";
+import { useEffect, useState } from "react";
+import { Check, Square, Volume2 } from "lucide-react";
+import { CONSENT_PURPOSES, KANNADA_CONSENT_COPY } from "@/lib/mock-data";
+import {
+  stopVoicePlayback,
+  subscribeVoicePlayback,
+  toggleVoicePlayback,
+} from "@/lib/voice-reader";
 import type { ConsentRecord, PurposeKey } from "@/types/domain";
 import type { Language } from "./TopBar";
 
@@ -18,13 +24,15 @@ export function ConsentCards({
   isLoading,
   onToggleConsent,
 }: ConsentCardsProps) {
-  const speakText = (text: string) => {
-    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = language === "hi" ? "hi-IN" : "en-IN";
-    window.speechSynthesis.speak(utterance);
-  };
+  const [playingId, setPlayingId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const unsubscribe = subscribeVoicePlayback(setPlayingId);
+    return () => {
+      unsubscribe();
+      stopVoicePlayback();
+    };
+  }, []);
 
   return (
     <section className="rounded-2xl border border-border-subtle bg-surface-base p-4 shadow-[0_4px_24px_rgba(47,28,106,0.06)]">
@@ -39,9 +47,20 @@ export function ConsentCards({
         {CONSENT_PURPOSES.map((purpose) => {
           const record = consents.find((c) => c.purpose === purpose.key);
           const granted = record?.granted ?? false;
-          const title = language === "hi" ? purpose.title.hi : purpose.title.en;
+          const title =
+            language === "kn"
+              ? KANNADA_CONSENT_COPY[purpose.key].title
+              : language === "hi"
+                ? purpose.title.hi
+                : purpose.title.en;
           const description =
-            language === "hi" ? purpose.plainLanguage.hi : purpose.plainLanguage.en;
+            language === "kn"
+              ? KANNADA_CONSENT_COPY[purpose.key].plainLanguage
+              : language === "hi"
+                ? purpose.plainLanguage.hi
+                : purpose.plainLanguage.en;
+          const trackId = `consent-card-${purpose.key}`;
+          const isPlaying = playingId === trackId;
 
           return (
             <div
@@ -66,11 +85,26 @@ export function ConsentCards({
 
                 <button
                   type="button"
-                  aria-label={`Read ${title} aloud`}
-                  onClick={() => speakText(`${title}. ${description}`)}
-                  className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl border border-border-subtle bg-brand-soft text-brand-primary transition-colors hover:bg-brand-lilac focus-visible:ring-2 focus-visible:ring-brand-primary md:min-h-9 md:min-w-9"
+                  aria-pressed={isPlaying}
+                  aria-label={isPlaying ? `Stop reading ${title}` : `Read ${title} aloud`}
+                  onClick={() =>
+                    toggleVoicePlayback({
+                      id: trackId,
+                      language,
+                      fallbackText: `${title}. ${description}`,
+                    })
+                  }
+                  className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl border transition-colors focus-visible:ring-2 focus-visible:ring-brand-primary md:min-h-9 md:min-w-9 ${
+                    isPlaying
+                      ? "border-accent-danger/40 bg-accent-danger-bg text-accent-danger"
+                      : "border-border-subtle bg-brand-soft text-brand-primary hover:bg-brand-lilac"
+                  }`}
                 >
-                  <Volume2 className="h-4 w-4" />
+                  {isPlaying ? (
+                    <Square className="h-3.5 w-3.5 fill-current" />
+                  ) : (
+                    <Volume2 className="h-4 w-4" />
+                  )}
                 </button>
               </div>
 

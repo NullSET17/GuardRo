@@ -5,7 +5,7 @@ import { ShieldCheck, ShieldAlert, AlertTriangle, Languages } from "lucide-react
 import { DEMO_SAMPLES, DISCLAIMERS } from "@/lib/mock-data";
 import type { CustomerId } from "@/types/domain";
 
-export type Language = "en" | "hi";
+export type Language = "en" | "hi" | "kn";
 
 interface TopBarProps {
   activeUserId: CustomerId | null;
@@ -92,6 +92,18 @@ export function TopBar({
               }`}
             >
               हिन्दी
+            </button>
+            <button
+              type="button"
+              disabled={isLoading}
+              onClick={() => onToggleLanguage("kn")}
+              className={`inline-flex min-h-11 items-center rounded-lg px-3 text-base font-medium transition-colors md:min-h-9 md:text-sm ${
+                language === "kn"
+                  ? "bg-brand-primary text-white shadow-xs"
+                  : "text-text-secondary hover:text-brand-dark"
+              }`}
+            >
+              ಕನ್ನಡ
             </button>
           </div>
 

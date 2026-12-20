@@ -7,8 +7,14 @@ import {
   Languages,
   ShieldCheck,
   ShoppingBag,
+  Square,
   Volume2,
 } from "lucide-react";
+import {
+  stopVoicePlayback,
+  subscribeVoicePlayback,
+  toggleVoicePlayback,
+} from "@/lib/voice-reader";
 import type { CustomerId, PurposeKey } from "@/types/domain";
 import type { Language } from "./TopBar";
 
@@ -44,10 +50,12 @@ const POLICY_POINTS: readonly PolicyPoint[] = [
     title: {
       en: "Order Delivery & Invoices",
       hi: "ऑर्डर डिलीवरी और चालान",
+      kn: "ಆರ್ಡರ್ ಡೆಲಿವರಿ ಮತ್ತು ರಸೀದಿಗಳು",
     },
     description: {
       en: "Used only to ship your orders and send receipts.",
       hi: "केवल आपके ऑर्डर भेजने और रसीद उपलब्ध कराने के लिए उपयोग किया जाता है।",
+      kn: "ನಿಮ್ಮ ಆರ್ಡರ್‌ಗಳನ್ನು ತಲುಪಿಸಲು ಮತ್ತು ರಸೀದಿ ಕಳುಹಿಸಲು ಮಾತ್ರ ಬಳಸಲಾಗುತ್ತದೆ.",
     },
   },
   {
@@ -57,10 +65,12 @@ const POLICY_POINTS: readonly PolicyPoint[] = [
     title: {
       en: "Promotional SMS & Offers",
       hi: "प्रचार एसएमएस और ऑफ़र",
+      kn: "ಪ್ರಚಾರ ಎಸ್‌ಎಂಎಸ್ ಮತ್ತು ಕೊಡುಗೆಗಳು",
     },
     description: {
       en: "Used to send discount alerts via SMS (optional).",
       hi: "एसएमएस के ज़रिए छूट और ऑफ़र अलर्ट भेजने के लिए (वैकल्पिक)।",
+      kn: "ಎಸ್‌ಎಂಎಸ್ ಮೂಲಕ ರಿಯಾಯಿತಿ ಕೊಡುಗೆಗಳನ್ನು ಕಳುಹಿಸಲು (ಐಚ್ಛಿಕ).",
     },
   },
   {
@@ -70,10 +80,12 @@ const POLICY_POINTS: readonly PolicyPoint[] = [
     title: {
       en: "Browsing & Click Analytics",
       hi: "ब्राउज़िंग और क्लिक एनालिटिक्स",
+      kn: "ಬ್ರೌಸಿಂಗ್ ಮತ್ತು ಕ್ಲಿಕ್ ವಿಶ್ಲೇಷಣೆ",
     },
     description: {
       en: "Used to track store clicks in secondary cache (optional).",
       hi: "सेकंडरी कैश में स्टोर क्लिक ट्रैक करने के लिए (वैकल्पिक)।",
+      kn: "ಸೆಕೆಂಡರಿ ಕ್ಯಾಶ್‌ನಲ್ಲಿ ಸ್ಟೋರ್ ಕ್ಲಿಕ್‌ಗಳನ್ನು ದಾಖಲಿಸಲು (ಐಚ್ಛಿಕ).",
     },
   },
   {
@@ -82,16 +94,20 @@ const POLICY_POINTS: readonly PolicyPoint[] = [
     title: {
       en: "Terms & Conditions of Service",
       hi: "सेवा की नियम एवं शर्तें",
+      kn: "ಸೇವಾ ನಿಯಮಗಳು ಮತ್ತು ಷರತ್ತುಗಳು",
     },
     description: {
       en: "Standard ShopBharat purchase and return terms.",
       hi: "ShopBharat की मानक खरीद और रिटर्न शर्तें।",
+      kn: "ShopBharat ನ ಪ್ರಮಾಣಿತ ಖರೀದಿ ಮತ್ತು ರಿಟರ್ನ್ ನಿಯಮಗಳು.",
     },
   },
 ];
 
 const FOOTER_DISCLAIMER =
   "Guidance tool only — does not certify legal compliance. Cannot remotely erase data copies already transferred to external third parties.";
+
+const VOICE_TRACK_ID = "onboarding-privacy-readout";
 
 export function PrivacyOnboardingStep({
   userId,
@@ -101,13 +117,13 @@ export function PrivacyOnboardingStep({
   onBack,
   onConfirm,
 }: PrivacyOnboardingStepProps) {
-  // Every single checkbox starts UNSELECTED (false) by default — zero pre-ticked boxes.
   const [choices, setChoices] = useState<OnboardingChoices>({
     order_delivery: false,
     promotional_sms: false,
     click_analytics: false,
     termsAccepted: false,
   });
+  const [playingId, setPlayingId] = useState<string | null>(null);
 
   useEffect(() => {
     setChoices({
@@ -116,23 +132,41 @@ export function PrivacyOnboardingStep({
       click_analytics: false,
       termsAccepted: false,
     });
+    stopVoicePlayback();
   }, [userId]);
+
+  useEffect(() => {
+    const unsubscribe = subscribeVoicePlayback(setPlayingId);
+    return () => {
+      unsubscribe();
+      stopVoicePlayback();
+    };
+  }, []);
+
+  const isPlaying = playingId === VOICE_TRACK_ID;
 
   const toggle = (key: keyof OnboardingChoices) => {
     setChoices((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
-  const handleVoiceReadout = () => {
-    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
-    window.speechSynthesis.cancel();
+  const handleLanguageChange = (nextLang: Language) => {
+    stopVoicePlayback();
+    onToggleLanguage(nextLang);
+  };
+
+  const handleVoiceToggle = () => {
     const intro =
       language === "hi"
         ? "ShopBharat की गोपनीयता नीति और शर्तें। सभी विकल्प डिफ़ॉल्ट रूप से अनचयनित हैं।"
-        : "ShopBharat Privacy Policy and Terms. Every option starts unselected by default.";
+        : language === "kn"
+          ? "ShopBharat ಗೌಪ್ಯತೆ ನೀತಿ ಮತ್ತು ನಿಯಮಗಳು. ಎಲ್ಲಾ ಆಯ್ಕೆಗಳು ಪೂರ್ವನಿಯೋಜಿತವಾಗಿ ಆಯ್ಕೆಯಾಗದೆ ಪ್ರಾರಂಭವಾಗುತ್ತವೆ."
+          : "ShopBharat Privacy Policy and Terms. Every option starts unselected by default.";
     const lines = POLICY_POINTS.map((p) => `${p.title[language]}. ${p.description[language]}`);
-    const utterance = new SpeechSynthesisUtterance([intro, ...lines].join(" "));
-    utterance.lang = language === "hi" ? "hi-IN" : "en-IN";
-    window.speechSynthesis.speak(utterance);
+    toggleVoicePlayback({
+      id: VOICE_TRACK_ID,
+      language,
+      fallbackText: [intro, ...lines].join(" "),
+    });
   };
 
   return (
@@ -147,7 +181,10 @@ export function PrivacyOnboardingStep({
 
         <button
           type="button"
-          onClick={onBack}
+          onClick={() => {
+            stopVoicePlayback();
+            onBack();
+          }}
           className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-white/10 px-3.5 text-sm font-semibold text-white ring-1 ring-white/20 backdrop-blur-md transition-colors hover:bg-white/20 md:min-h-9"
         >
           <ArrowLeft className="h-4 w-4 shrink-0" />
@@ -166,32 +203,65 @@ export function PrivacyOnboardingStep({
               <h1 className="mt-2.5 text-2xl font-bold tracking-tight text-[#1e1042]">
                 {language === "hi"
                   ? "गोपनीयता नीति और शर्तें"
-                  : "Privacy Policy & Terms"}
+                  : language === "kn"
+                    ? "ಗೌಪ್ಯತೆ ನೀತಿ ಮತ್ತು ನಿಯಮಗಳು"
+                    : "Privacy Policy & Terms"}
               </h1>
               <p className="mt-1 text-sm text-text-secondary">
                 {language === "hi"
                   ? "सभी चेकबॉक्स डिफ़ॉल्ट रूप से अनचयनित हैं। केवल वही चुनें जिसकी आप अनुमति देना चाहते हैं।"
-                  : "All checkboxes start unselected by default. Select only the permissions you want to allow."}
+                  : language === "kn"
+                    ? "ಎಲ್ಲಾ ಚೆಕ್‌ಬಾಕ್ಸ್‌ಗಳು ಪೂರ್ವನಿಯೋಜಿತವಾಗಿ ಆಯ್ಕೆಯಾಗಿಲ್ಲ. ನೀವು ಅನುಮತಿಸಲು ಬಯಸುವ ಆಯ್ಕೆಗಳನ್ನು ಮಾತ್ರ ಆರಿಸಿ."
+                    : "All checkboxes start unselected by default. Select only the permissions you want to allow."}
               </p>
             </div>
 
             <div className="flex shrink-0 flex-wrap items-center gap-2">
+              <div
+                role="group"
+                aria-label="Language"
+                className="inline-flex rounded-xl border border-border-subtle bg-[#f4f5ff] p-1"
+              >
+                {(
+                  [
+                    ["en", "EN"],
+                    ["hi", "हिन्दी"],
+                    ["kn", "ಕನ್ನಡ"],
+                  ] as const
+                ).map(([code, label]) => (
+                  <button
+                    key={code}
+                    type="button"
+                    onClick={() => handleLanguageChange(code)}
+                    className={`inline-flex min-h-9 items-center gap-1 rounded-lg px-2.5 text-xs font-semibold transition-colors ${
+                      language === code
+                        ? "bg-[#673de6] text-white"
+                        : "text-[#2f1c6a] hover:bg-[#ebe4ff]"
+                    }`}
+                  >
+                    {code === "en" && <Languages className="h-3.5 w-3.5 shrink-0" />}
+                    <span>{label}</span>
+                  </button>
+                ))}
+              </div>
+
               <button
                 type="button"
-                onClick={() => onToggleLanguage(language === "en" ? "hi" : "en")}
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-border-subtle bg-[#f4f5ff] px-3 text-sm font-semibold text-[#2f1c6a] transition-colors hover:bg-[#ebe4ff] md:min-h-9"
+                onClick={handleVoiceToggle}
+                aria-pressed={isPlaying}
+                aria-label={isPlaying ? "Stop voice readout" : "Listen to privacy policy"}
+                className={`inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-3 text-sm font-semibold transition-colors md:min-h-9 ${
+                  isPlaying
+                    ? "border-accent-danger/40 bg-accent-danger-bg text-accent-danger hover:bg-accent-danger/15"
+                    : "border-[#673de6]/30 bg-[#f4f5ff] text-[#673de6] hover:bg-[#ebe4ff]"
+                }`}
               >
-                <Languages className="h-4 w-4 shrink-0" />
-                <span>{language === "en" ? "EN / हिन्दी" : "हिन्दी / EN"}</span>
-              </button>
-              <button
-                type="button"
-                onClick={handleVoiceReadout}
-                aria-label="Read privacy policy aloud"
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[#673de6]/30 bg-[#f4f5ff] px-3 text-sm font-semibold text-[#673de6] transition-colors hover:bg-[#ebe4ff] md:min-h-9"
-              >
-                <Volume2 className="h-4 w-4 shrink-0" />
-                <span>{language === "hi" ? "सुनें" : "Voice Readout"}</span>
+                {isPlaying ? (
+                  <Square className="h-3.5 w-3.5 shrink-0 fill-current" />
+                ) : (
+                  <Volume2 className="h-4 w-4 shrink-0" />
+                )}
+                <span>{isPlaying ? "Stop Voice" : "Listen"}</span>
               </button>
             </div>
           </div>
@@ -241,13 +311,18 @@ export function PrivacyOnboardingStep({
             </p>
             <button
               type="button"
-              onClick={() => onConfirm(choices)}
+              onClick={() => {
+                stopVoicePlayback();
+                onConfirm(choices);
+              }}
               className="inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-2xl bg-[#673de6] px-6 text-sm font-semibold text-white shadow-[0_8px_24px_rgba(103,61,230,0.32)] transition-colors hover:bg-[#5025d1] focus-visible:ring-2 focus-visible:ring-[#673de6] focus-visible:outline-none md:min-h-11"
             >
               <span>
                 {language === "hi"
                   ? "विकल्प सहेजें और स्टोर खोलें"
-                  : "Confirm Choices & Enter Store"}
+                  : language === "kn"
+                    ? "ಆಯ್ಕೆಗಳನ್ನು ದೃಢೀಕರಿಸಿ ಸ್ಟೋರ್ ಪ್ರವೇಶಿಸಿ"
+                    : "Confirm Choices & Enter Store"}
               </span>
               <ArrowRight className="h-4 w-4 shrink-0" />
             </button>

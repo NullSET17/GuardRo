@@ -21,7 +21,11 @@ export function ShopOrdersView({ snapshot, language, onGoHome }: ShopOrdersViewP
       <section className="flex flex-col gap-3 rounded-2xl border border-border-subtle bg-surface-base p-5 shadow-[0_4px_24px_rgba(47,28,106,0.05)] sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
           <h1 className="text-2xl font-bold tracking-tight text-brand-dark">
-            {language === "hi" ? "आपके ऑर्डर" : "Order History"}
+            {language === "hi"
+              ? "आपके ऑर्डर"
+              : language === "kn"
+                ? "ನಿಮ್ಮ ಆರ್ಡರ್‌ಗಳು"
+                : "Order History"}
           </h1>
           <p className="mt-1 text-sm text-text-secondary break-words">
             {isErased
