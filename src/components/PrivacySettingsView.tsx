@@ -23,6 +23,7 @@ import {
   toggleVoicePlayback,
 } from "@/lib/voice-reader";
 import type { GovernanceSnapshot, PurposeKey } from "@/types/domain";
+import { PrivacyStatusPanel, type ActivityEvent } from "./PrivacyStatusPanel";
 import { TelemetryTabs } from "./TelemetryTabs";
 import type { Language } from "./TopBar";
 
@@ -48,6 +49,7 @@ interface PrivacySettingsViewProps {
   onExecuteErasure: () => void;
   onSimulateThirdPartyShare: () => void;
   lastThirdPartyShare: ThirdPartyShareReceipt | null;
+  activityLog: ActivityEvent[];
 }
 
 const DISPLAY_TITLES: Record<PurposeKey, Record<Language, string>> = {
@@ -79,6 +81,7 @@ export function PrivacySettingsView({
   onExecuteErasure,
   onSimulateThirdPartyShare,
   lastThirdPartyShare,
+  activityLog,
 }: PrivacySettingsViewProps) {
   const [auditOpen, setAuditOpen] = useState(false);
   const [isMac, setIsMac] = useState(false);
@@ -191,6 +194,9 @@ export function PrivacySettingsView({
           ))}
         </div>
       </section>
+
+      {/* Live Status Summary & Activity Feed */}
+      <PrivacyStatusPanel snapshot={snapshot} activityLog={activityLog} />
 
       {/* Section 1: Point-by-Point Purpose Cards + Test Promotional SMS */}
       <section className="flex flex-col gap-4 rounded-2xl border border-border-subtle bg-surface-base p-5 shadow-[0_4px_24px_rgba(47,28,106,0.05)]">
@@ -349,17 +355,55 @@ export function PrivacySettingsView({
         </div>
 
         {lastThirdPartyShare && (
-          <div className="mt-2 rounded-xl border border-accent-warning/40 bg-accent-warning-bg/70 p-3.5 text-xs text-text-primary">
-            <p className="font-mono font-bold text-[#92400e]">
-              TRANSFER {lastThirdPartyShare.transferId} · {lastThirdPartyShare.partnerName}
-            </p>
-            <p className="mt-1 break-words">
-              Shared fields: <span className="font-mono font-semibold">{lastThirdPartyShare.sharedFields.join(", ")}</span> → Partner inbox:{" "}
-              <span className="font-mono">{lastThirdPartyShare.thirdPartyEmail}</span> (
-              {lastThirdPartyShare.partnerEmailSent ? "Gmail sent" : "simulated"}) · User breach alert:{" "}
-              <span className="font-mono">{lastThirdPartyShare.userNotifiedEmail}</span> (
-              {lastThirdPartyShare.userEmailSent ? "Gmail sent" : "simulated"}).
-            </p>
+          <div className="mt-2 flex flex-col gap-3 rounded-xl border border-accent-warning/40 bg-accent-warning-bg/60 p-4 text-xs text-text-primary">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-mono font-bold text-[#92400e]">
+                THIRD-PARTY TRANSFER · {lastThirdPartyShare.transferId}
+              </span>
+              <span className="rounded-full bg-white/80 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[#92400e] ring-1 ring-accent-warning/30">
+                {lastThirdPartyShare.partnerName}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+              <div className="rounded-lg bg-white/85 p-2.5 ring-1 ring-accent-warning/20">
+                <p className="text-[11px] font-semibold text-text-secondary">Data Exposed</p>
+                <div className="mt-1.5 flex flex-wrap gap-1">
+                  {lastThirdPartyShare.sharedFields.map((field) => (
+                    <span
+                      key={field}
+                      className="rounded bg-accent-warning-bg px-1.5 py-0.5 font-mono text-[11px] font-semibold text-[#92400e]"
+                    >
+                      {field}
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              <div className="rounded-lg bg-white/85 p-2.5 ring-1 ring-accent-warning/20">
+                <div className="flex items-center justify-between gap-1">
+                  <p className="text-[11px] font-semibold text-text-secondary">Partner Received</p>
+                  <span className="rounded-full bg-accent-warning-bg px-2 py-0.5 font-mono text-[10px] font-bold text-[#92400e]">
+                    {lastThirdPartyShare.partnerEmailSent ? "GMAIL SENT" : "SIMULATED"}
+                  </span>
+                </div>
+                <p className="mt-1 font-mono text-[11px] text-brand-dark break-all">
+                  {lastThirdPartyShare.thirdPartyEmail}
+                </p>
+              </div>
+
+              <div className="rounded-lg bg-white/85 p-2.5 ring-1 ring-accent-warning/20">
+                <div className="flex items-center justify-between gap-1">
+                  <p className="text-[11px] font-semibold text-text-secondary">User Breach Alert</p>
+                  <span className="rounded-full bg-accent-success-bg px-2 py-0.5 font-mono text-[10px] font-bold text-accent-success">
+                    {lastThirdPartyShare.userEmailSent ? "GMAIL SENT" : "SIMULATED"}
+                  </span>
+                </div>
+                <p className="mt-1 font-mono text-[11px] text-brand-dark break-all">
+                  {lastThirdPartyShare.userNotifiedEmail}
+                </p>
+              </div>
+            </div>
           </div>
         )}
       </section>

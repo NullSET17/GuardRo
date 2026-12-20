@@ -20,6 +20,7 @@ import { ShopNavbar, type ShopTab } from "./ShopNavbar";
 import { ShopHomeView } from "./ShopHomeView";
 import { ShopOrdersView } from "./ShopOrdersView";
 import { PrivacySettingsView, type ThirdPartyShareReceipt } from "./PrivacySettingsView";
+import type { ActivityEvent } from "./PrivacyStatusPanel";
 import { EmptyStatePanel, ErrorStatePanel, SkeletonLoadingPanel } from "./UiStateViews";
 import type { Language } from "./TopBar";
 
@@ -27,6 +28,12 @@ const FOOTER_DISCLAIMER =
   "Guidance tool only — does not certify legal compliance. Cannot remotely erase data copies already transferred to external third parties.";
 
 const PROFILE_STORAGE_KEY = "nammacart_customer_profile";
+
+const PURPOSE_LABELS: Record<PurposeKey, string> = {
+  promotional_sms: "Promotional SMS",
+  order_delivery: "Order Delivery & Invoices",
+  click_analytics: "Browsing Analytics",
+};
 
 const PURPOSE_TO_API_CODE: Record<PurposeKey, PurposeCode> = {
   promotional_sms: "marketing_sms",
@@ -63,9 +70,19 @@ export function WorkstationClient() {
   const [lastThirdPartyShare, setLastThirdPartyShare] = useState<ThirdPartyShareReceipt | null>(
     null,
   );
+  const [activityLog, setActivityLog] = useState<ActivityEvent[]>([]);
   // Serializes background Supabase syncs (upsert / consent toggle / erasure) so marketing or
   // third-party actions never race ahead of a recent Allow/Withdraw/Erase click.
   const pendingSyncRef = useRef<Promise<unknown>>(Promise.resolve());
+
+  const recordActivity = (event: Omit<ActivityEvent, "id" | "timestamp">) => {
+    const entry: ActivityEvent = {
+      ...event,
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      timestamp: new Date().toISOString(),
+    };
+    setActivityLog((prev) => [entry, ...prev].slice(0, 12));
+  };
 
   const enqueueSync = (task: () => Promise<unknown>) => {
     const next = pendingSyncRef.current.then(task, task).catch(() => undefined);
@@ -91,6 +108,8 @@ export function WorkstationClient() {
     setCustomerName(nextName);
     setCustomerPhone(nextPhone);
     setCustomerEmail(nextEmail);
+    setLastThirdPartyShare(null);
+    setActivityLog([]);
     setSnapshot({
       ...found.snapshot,
       customer: {
@@ -205,6 +224,14 @@ export function WorkstationClient() {
           : prev,
       );
       setIsLoading(false);
+      recordActivity({
+        outcome: "SENT",
+        title: `Order Placed — ${product.name}`,
+        condition: "Order fulfillment permitted",
+        whatWentOut: `Saved order (₹${product.priceInr}) in Layer 1 Postgres`,
+        fields: ["full_name", "email", "address"],
+        recipient: customerEmail,
+      });
       toast.success(`Order placed: ${product.name} (₹${product.priceInr})`);
     }, 250);
   };
@@ -245,7 +272,13 @@ export function WorkstationClient() {
     );
 
     if (!silent) {
-      toast.success(`${purpose} ${nextGranted ? "ALLOWED" : "WITHDRAWN"}`);
+      recordActivity({
+        outcome: "UPDATED",
+        title: `${PURPOSE_LABELS[purpose]} — ${nextGranted ? "Allowed" : "Withdrawn"}`,
+        condition: nextGranted ? "Permission turned ON by user" : "Permission turned OFF by user",
+        whatWentOut: "Recorded in Supabase & SHA-256 audit chain",
+      });
+      toast.success(`${PURPOSE_LABELS[purpose]} ${nextGranted ? "ALLOWED" : "WITHDRAWN"}`);
     }
   };
 
@@ -255,6 +288,20 @@ export function WorkstationClient() {
     handleToggleConsent("click_analytics", choices.click_analytics, true);
     setActiveTab("home");
     setStep(3);
+    const enabled = [
+      choices.order_delivery ? "Order Delivery" : null,
+      choices.promotional_sms ? "Promotional SMS" : null,
+      choices.click_analytics ? "Browsing Analytics" : null,
+    ].filter((x): x is string => Boolean(x));
+    recordActivity({
+      outcome: "UPDATED",
+      title: "Initial Privacy Choices Saved",
+      condition:
+        enabled.length > 0
+          ? `Allowed: ${enabled.join(", ")}`
+          : "All optional permissions left OFF",
+      whatWentOut: "Logged to SHA-256 audit chain (no data shared)",
+    });
     toast.success("Privacy choices recorded to the SHA-256 audit chain");
   };
 
@@ -298,11 +345,37 @@ export function WorkstationClient() {
 
       if (!response.success) {
         appendBlockedLedgerEntry();
+        const isErased = Boolean(snapshot?.customer.erasedAt);
+        recordActivity({
+          outcome: "BLOCKED",
+          title: "Promotional Offer Blocked (403)",
+          condition: isErased
+            ? "Customer personal data has been erased"
+            : "Promotional SMS permission is OFF",
+          whatWentOut: "Nothing sent — GuardRO blocked before email or Telegram",
+        });
         toast.error(response.error || BLOCKED_MESSAGE);
         return;
       }
 
       const channel = response.data.channel ?? "simulated_sms";
+      const deliverySummary =
+        response.data.emailSent && response.data.telegramSent
+          ? "Delivered via Gmail & Telegram"
+          : response.data.emailSent
+            ? "Delivered via Gmail"
+            : response.data.telegramSent
+              ? "Delivered via Telegram"
+              : `Dispatched (${channel})`;
+      recordActivity({
+        outcome: "SENT",
+        title: "Promotional Offer Sent (200 OK)",
+        condition: "Promotional SMS permission is ON",
+        whatWentOut: deliverySummary,
+        fields: ["full_name", "phone", "email"],
+        recipient: response.data.recipientEmail || customerEmail,
+      });
+
       if (response.data.emailSent && response.data.telegramSent) {
         toast.success(`200 OK — Sent via Gmail (${response.data.recipientEmail}) & Telegram`);
       } else if (response.data.emailSent) {
@@ -317,8 +390,24 @@ export function WorkstationClient() {
       const isErased = Boolean(snapshot?.customer.erasedAt);
       if (!smsConsent?.granted || isErased) {
         appendBlockedLedgerEntry();
+        recordActivity({
+          outcome: "BLOCKED",
+          title: "Promotional Offer Blocked (403)",
+          condition: isErased
+            ? "Customer personal data has been erased"
+            : "Promotional SMS permission is OFF",
+          whatWentOut: "Nothing sent — blocked before delivery",
+        });
         toast.error(BLOCKED_MESSAGE);
       } else {
+        recordActivity({
+          outcome: "SENT",
+          title: "Promotional Offer Sent (Demo Fallback)",
+          condition: "Promotional SMS permission is ON",
+          whatWentOut: "Dispatched in demo fallback mode",
+          fields: ["full_name", "phone", "email"],
+          recipient: customerEmail,
+        });
         toast.success("200 OK — Promotional offer dispatched (demo fallback)");
       }
     } finally {
@@ -358,6 +447,15 @@ export function WorkstationClient() {
         : prev,
     );
     toast.success("2-Layer Erasure complete — PII anonymized, orders preserved");
+    recordActivity({
+      outcome: "ERASED",
+      title: skipApiCall ? "1-Year Retention Expiry Erasure" : "2-Layer Data Erasure Complete",
+      condition: skipApiCall
+        ? "365-day DPDP retention window reached"
+        : "User requested full personal data erasure",
+      whatWentOut: `Layer 1 PII anonymized (${`ANONYMIZED_${activeUserId.replace("user_", "")}`}), Layer 2 files purged, ${snapshot?.orders.length ?? 0} orders kept intact`,
+      fields: ["full_name", "email", "phone", "address"],
+    });
   };
 
   const handleSimulateThirdPartyShare = async () => {
@@ -367,6 +465,12 @@ export function WorkstationClient() {
       await pendingSyncRef.current;
       if (snapshot?.customer.erasedAt) {
         appendBlockedLedgerEntry();
+        recordActivity({
+          outcome: "BLOCKED",
+          title: "Third-Party Data Share Blocked (403)",
+          condition: "Customer personal data has already been erased",
+          whatWentOut: "Nothing sent to partner — zero PII available",
+        });
         toast.error("Blocked by GuardRO: Customer personal data has already been erased.");
         return;
       }
@@ -384,10 +488,24 @@ export function WorkstationClient() {
       const json = (await res.json()) as { success?: boolean; data?: ThirdPartyShareReceipt; error?: string };
       if (res.ok && json.success && json.data) {
         setLastThirdPartyShare(json.data);
+        recordActivity({
+          outcome: "SHARED",
+          title: `Third-Party Share (${json.data.transferId})`,
+          condition: `Active PII transferred to ${json.data.partnerName}`,
+          whatWentOut: `Partner ${json.data.partnerEmailSent ? "received Gmail" : "simulated"} · Breach alert ${json.data.userEmailSent ? "emailed to user" : "simulated"}`,
+          fields: json.data.sharedFields,
+          recipient: `${json.data.thirdPartyEmail} & ${json.data.userNotifiedEmail}`,
+        });
         toast.warning(
           `Third-party share (${json.data.transferId}): sent to ${json.data.thirdPartyEmail} & notified ${json.data.userNotifiedEmail} of exposed fields (${json.data.sharedFields.join(", ")})`,
         );
       } else {
+        recordActivity({
+          outcome: "BLOCKED",
+          title: "Third-Party Data Share Blocked",
+          condition: json.error ?? "Transfer blocked by GuardRO policy",
+          whatWentOut: "Nothing sent to partner",
+        });
         toast.error(json.error ?? "Third-party share simulation failed.");
       }
     } catch {
@@ -486,6 +604,7 @@ export function WorkstationClient() {
                 onExecuteErasure={() => handleEraseData()}
                 onSimulateThirdPartyShare={() => void handleSimulateThirdPartyShare()}
                 lastThirdPartyShare={lastThirdPartyShare}
+                activityLog={activityLog}
               />
             )}
           </>
