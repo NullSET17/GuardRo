@@ -52,9 +52,10 @@ export function WorkstationClient() {
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [activeTab, setActiveTab] = useState<ShopTab>("home");
   const [activeUserId, setActiveUserId] = useState<CustomerId>("user_402");
+  const [apiUserId, setApiUserId] = useState<string>("user_402");
   const [customerName, setCustomerName] = useState("Ananya Kulkarni");
   const [customerPhone, setCustomerPhone] = useState("+91 99999 12402");
-  const [customerEmail, setCustomerEmail] = useState("ananya.kulkarni@example.in");
+  const [customerEmail, setCustomerEmail] = useState("vinayss8147@gmail.com");
   const [language, setLanguage] = useState<Language>("en");
   const [snapshot, setSnapshot] = useState<GovernanceSnapshot | null>(DEMO_SAMPLES[0].snapshot);
   const [isLoading, setIsLoading] = useState(false);
@@ -62,14 +63,19 @@ export function WorkstationClient() {
 
   const uiState = resolveUiState({ isLoading, error, hasData: snapshot !== null });
 
-  const handleSelectUser = (userId: CustomerId, overrides?: Partial<DemoLoginProfile>) => {
+  const handleSelectUser = (
+    userId: CustomerId,
+    overrides?: Partial<DemoLoginProfile> & { resolvedApiUserId?: string },
+  ) => {
     const found = DEMO_SAMPLES.find((s) => s.id === userId);
     if (!found) return;
+    const nextApiId = overrides?.resolvedApiUserId ?? userId;
     const nextName = overrides?.customerName ?? found.snapshot.customer.fullName;
     const nextPhone = overrides?.customerPhone ?? found.snapshot.customer.maskedPhone ?? "+91 99999 12402";
-    const nextEmail = overrides?.customerEmail ?? found.snapshot.customer.maskedEmail ?? "ananya.kulkarni@example.in";
+    const nextEmail = overrides?.customerEmail ?? found.snapshot.customer.maskedEmail ?? "vinayss8147@gmail.com";
 
     setActiveUserId(userId);
+    setApiUserId(nextApiId);
     setCustomerName(nextName);
     setCustomerPhone(nextPhone);
     setCustomerEmail(nextEmail);
@@ -79,6 +85,7 @@ export function WorkstationClient() {
         ...found.snapshot.customer,
         fullName: nextName,
         displayName: nextName,
+        maskedEmail: nextEmail,
       },
     });
 
@@ -86,17 +93,53 @@ export function WorkstationClient() {
       try {
         window.sessionStorage.setItem(
           PROFILE_STORAGE_KEY,
-          JSON.stringify({ userId, customerName: nextName, customerPhone: nextPhone, customerEmail: nextEmail }),
+          JSON.stringify({
+            userId: nextApiId,
+            customerName: nextName,
+            customerPhone: nextPhone,
+            customerEmail: nextEmail,
+          }),
         );
       } catch {
         // Ignore storage quota errors in private browsing.
       }
     }
-    toast.info(`Switched to ${nextName} (${userId})`);
+    toast.info(`Switched to ${nextName} (${nextApiId})`);
   };
 
-  const handleDemoLogin = (profile: DemoLoginProfile) => {
-    handleSelectUser(profile.userId, profile);
+  const upsertUserProfile = async (profile: DemoLoginProfile): Promise<string> => {
+    try {
+      const res = await fetch("/api/users/upsert", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...(profile.isCustomUser ? {} : { userId: profile.userId }),
+          fullName: profile.customerName,
+          phone: profile.customerPhone,
+          email: profile.customerEmail,
+        }),
+      });
+      if (res.ok) {
+        const json = (await res.json()) as { success?: boolean; data?: { user?: { id?: string } } };
+        if (json.success && json.data?.user?.id) {
+          return json.data.user.id;
+        }
+      }
+    } catch {
+      // Stage Demo Fallback: continue cleanly offline.
+    }
+    return profile.userId;
+  };
+
+  const handleSyncPreset = (profile: DemoLoginProfile) => {
+    void upsertUserProfile(profile);
+  };
+
+  const handleDemoLogin = async (profile: DemoLoginProfile) => {
+    setIsLoading(true);
+    const resolvedId = await upsertUserProfile(profile);
+    setIsLoading(false);
+    handleSelectUser(profile.userId, { ...profile, resolvedApiUserId: resolvedId });
     setActiveTab("home");
     setStep(2);
   };
@@ -156,7 +199,7 @@ export function WorkstationClient() {
     });
 
     void apiToggleConsent({
-      userId: activeUserId,
+      userId: apiUserId,
       purposeCode: PURPOSE_TO_API_CODE[purpose],
       granted: nextGranted,
     }).catch(() => {
@@ -206,7 +249,7 @@ export function WorkstationClient() {
     setIsLoading(true);
     try {
       const response = await testMarketingAction({
-        userId: activeUserId,
+        userId: apiUserId,
         customerName,
         customerPhone,
         recipientEmail: customerEmail,
@@ -244,14 +287,14 @@ export function WorkstationClient() {
 
   const handleSimulateRetention = () => {
     toast.warning("1-Year Retention Expiry simulated — PII scheduled for anonymization");
-    void apiSimulateRetention({ userId: activeUserId }).catch(() => {
+    void apiSimulateRetention({ userId: apiUserId }).catch(() => {
       // Stage Demo Fallback
     });
     handleEraseData();
   };
 
   const handleEraseData = () => {
-    void apiExecuteErasure({ userId: activeUserId, triggerReason: "USER_REQUEST" }).catch(() => {
+    void apiExecuteErasure({ userId: apiUserId, triggerReason: "USER_REQUEST" }).catch(() => {
       // Stage Demo Fallback
     });
     setSnapshot((prev) =>
@@ -275,8 +318,10 @@ export function WorkstationClient() {
     return (
       <DemoLoginStep
         language={language}
+        isLoading={isLoading}
         onToggleLanguage={setLanguage}
-        onContinue={handleDemoLogin}
+        onSyncPreset={handleSyncPreset}
+        onContinue={(profile) => void handleDemoLogin(profile)}
       />
     );
   }

@@ -107,6 +107,7 @@ export const POST = withGuardRO("marketing_sms", async ({ userId, body }) => {
 
     const recipientPhone = maskPhone(rawPhone) ?? "masked";
     const explicitEmail = parsed.data.recipientEmail?.trim() || "";
+    const resolvedEmail = explicitEmail || storedEmail || undefined;
     const messageText =
       parsed.data.campaignText ??
       `NammaCart Exclusive Offer for ${customerName} (${userId}): Flat 20% OFF on Handloom Kurtas! (Sent via GuardRO Approved Marketing Channel)`;
@@ -116,7 +117,7 @@ export const POST = withGuardRO("marketing_sms", async ({ userId, body }) => {
 
     const [emailResult, telegramSent] = await Promise.all([
       sendGmailNotification({
-        to: explicitEmail || undefined,
+        to: resolvedEmail,
         subject: `NammaCart Exclusive Offer for ${customerName} (${userId})`,
         text: `${messageText}\n\nGuidance tool only — does not certify legal compliance.`,
       }),

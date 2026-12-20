@@ -10,7 +10,7 @@ values
   (
     'user_402',
     'Ananya Kulkarni',
-    'ananya.kulkarni@example.in',
+    'vinayss8147@gmail.com',
     '+91 99999 12402',
     '42 Indiranagar 2nd Stage, Bengaluru, KA 560038',
     now() + interval '180 days'
@@ -18,7 +18,7 @@ values
   (
     'user_108',
     'Rohan Verma',
-    'rohan.verma@example.in',
+    'ramogh38@gmail.com',
     '+91 99999 12108',
     '14 Koramangala 4th Block, Bengaluru, KA 560034',
     now() + interval '180 days'
@@ -26,7 +26,7 @@ values
   (
     'user_315',
     'Meera Nair',
-    'meera.nair@example.in',
+    'vinayakumarkulageri@gmail.com',
     '+91 99999 12315',
     '88 Jayanagar 3rd Block, Bengaluru, KA 560011',
     now() - interval '1 day'

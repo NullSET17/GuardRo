@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { detectBulkReadAnomaly, type BreachAttackType } from "@/lib/guardro-middleware";
+import { detectBulkReadAnomaly, getDemoStore, type BreachAttackType } from "@/lib/guardro-middleware";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { GEMINI_MODEL, stripMarkdownFences } from "@/lib/server/ai";
 import { sendGmailNotification } from "@/lib/server/email";
@@ -345,8 +345,27 @@ export async function POST(request: Request) {
       createdAt,
     };
 
+    let resolvedEmail = recipientEmail?.trim() || "";
+    if (!resolvedEmail) {
+      if (db) {
+        const { data: userRow } = await db
+          .from("users")
+          .select("email, erased_at")
+          .eq("id", scope.targetUserId)
+          .maybeSingle();
+        if (userRow && userRow.erased_at === null && typeof userRow.email === "string") {
+          resolvedEmail = userRow.email.trim();
+        }
+      } else {
+        const demoUser = getDemoStore().users.get(scope.targetUserId);
+        if (demoUser && !demoUser.erasedAt && demoUser.email) {
+          resolvedEmail = demoUser.email.trim();
+        }
+      }
+    }
+
     const emailResult = await sendGmailNotification({
-      to: recipientEmail?.trim() || undefined,
+      to: resolvedEmail || undefined,
       subject: `NammaCart Security Alert (${incidentCode}) — Immediate Review Recommended`,
       text: `${drafts.userPlainAlert}\n\n---\n${drafts.regulatorReportDraft}`,
     });

@@ -18,6 +18,7 @@ import type { Language } from "./TopBar";
 
 export interface DemoLoginProfile {
   userId: CustomerId;
+  isCustomUser: boolean;
   customerName: string;
   customerPhone: string;
   customerEmail: string;
@@ -25,28 +26,30 @@ export interface DemoLoginProfile {
 
 interface DemoLoginStepProps {
   language: Language;
+  isLoading?: boolean;
   onToggleLanguage: (lang: Language) => void;
+  onSyncPreset?: (profile: DemoLoginProfile) => void;
   onContinue: (profile: DemoLoginProfile) => void;
 }
 
-const DEMO_PROFILES: Record<CustomerId, DemoLoginProfile> = {
+const DEMO_PROFILES: Record<CustomerId, Omit<DemoLoginProfile, "isCustomUser">> = {
   user_402: {
     userId: "user_402",
     customerName: "Ananya Kulkarni",
     customerPhone: "+91 99999 12402",
-    customerEmail: "ananya.kulkarni@example.in",
+    customerEmail: "vinayss8147@gmail.com",
   },
   user_108: {
     userId: "user_108",
     customerName: "Rohan Verma",
     customerPhone: "+91 99999 12108",
-    customerEmail: "rohan.verma@example.in",
+    customerEmail: "ramogh38@gmail.com",
   },
   user_315: {
     userId: "user_315",
     customerName: "Meera Nair",
     customerPhone: "+91 99999 12315",
-    customerEmail: "meera.nair@example.in",
+    customerEmail: "vinayakumarkulageri@gmail.com",
   },
 };
 
@@ -62,7 +65,9 @@ const FOOTER_DISCLAIMER =
 
 export function DemoLoginStep({
   language,
+  isLoading = false,
   onToggleLanguage,
+  onSyncPreset,
   onContinue,
 }: DemoLoginStepProps) {
   const [selectedUserId, setSelectedUserId] = useState<CustomerId>("user_402");
@@ -76,16 +81,20 @@ export function DemoLoginStep({
     setCustomerName(profile.customerName);
     setCustomerPhone(profile.customerPhone);
     setCustomerEmail(profile.customerEmail);
+    onSyncPreset?.({ ...profile, isCustomUser: false });
   };
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
-    const fallback = DEMO_PROFILES[selectedUserId];
+    const preset = DEMO_PROFILES[selectedUserId];
+    const cleanEmail = customerEmail.trim() || preset.customerEmail;
+    const isCustomUser = cleanEmail.toLowerCase() !== preset.customerEmail.toLowerCase();
     onContinue({
       userId: selectedUserId,
-      customerName: customerName.trim() || fallback.customerName,
-      customerPhone: customerPhone.trim() || fallback.customerPhone,
-      customerEmail: customerEmail.trim() || fallback.customerEmail,
+      isCustomUser,
+      customerName: customerName.trim() || preset.customerName,
+      customerPhone: customerPhone.trim() || preset.customerPhone,
+      customerEmail: cleanEmail,
     });
   };
 
@@ -149,8 +158,8 @@ export function DemoLoginStep({
             </h1>
 
             <p className="mt-1.5 text-sm text-text-secondary">
-              Use Fast Demo Auto-Fill or enter your own email address to receive live Promotional
-              Offers and Breach Alerts during the demo.
+              Use Fast Demo Auto-Fill or enter any custom Name, Phone, and Email to persist your
+              profile and receive live Gmail &amp; Telegram alerts.
             </p>
           </div>
 
@@ -163,43 +172,56 @@ export function DemoLoginStep({
 
             <button
               type="button"
+              disabled={isLoading}
               onClick={() => applyDemoProfile("user_402")}
-              className={`inline-flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border px-3.5 text-left text-xs font-semibold transition-colors md:min-h-9 ${
+              className={`inline-flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border px-3.5 text-left text-xs font-semibold transition-colors disabled:opacity-50 md:min-h-9 ${
                 selectedUserId === "user_402"
                   ? "border-[#673de6] bg-[#f4f5ff] text-[#1e1042]"
                   : "border-border-subtle bg-[#f8f9fd] text-text-primary hover:border-[#673de6]/40"
               }`}
             >
               <span className="break-words">
-                Ananya Kulkarni • +91 99999 12402 • ananya.kulkarni@example.in (user_402)
+                Ananya Kulkarni • +91 99999 12402 • vinayss8147@gmail.com (user_402)
               </span>
             </button>
 
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <button
                 type="button"
+                disabled={isLoading}
                 onClick={() => applyDemoProfile("user_108")}
-                className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition-colors md:min-h-9 ${
+                className={`inline-flex min-h-11 flex-col items-start justify-center rounded-xl border px-3 py-2 text-left text-xs font-semibold transition-colors disabled:opacity-50 md:min-h-9 ${
                   selectedUserId === "user_108"
                     ? "border-[#673de6] bg-[#f4f5ff] text-[#1e1042]"
                     : "border-border-subtle bg-[#f8f9fd] text-text-primary hover:border-[#673de6]/40"
                 }`}
               >
-                <User className="h-3.5 w-3.5 shrink-0 text-[#673de6]" />
-                <span>Rohan Verma • user_108</span>
+                <span className="inline-flex items-center gap-1">
+                  <User className="h-3.5 w-3.5 shrink-0 text-[#673de6]" />
+                  <span>Rohan Verma (user_108)</span>
+                </span>
+                <span className="mt-0.5 font-mono text-[11px] font-normal text-text-secondary break-all">
+                  ramogh38@gmail.com
+                </span>
               </button>
 
               <button
                 type="button"
+                disabled={isLoading}
                 onClick={() => applyDemoProfile("user_315")}
-                className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition-colors md:min-h-9 ${
+                className={`inline-flex min-h-11 flex-col items-start justify-center rounded-xl border px-3 py-2 text-left text-xs font-semibold transition-colors disabled:opacity-50 md:min-h-9 ${
                   selectedUserId === "user_315"
                     ? "border-[#673de6] bg-[#f4f5ff] text-[#1e1042]"
                     : "border-border-subtle bg-[#f8f9fd] text-text-primary hover:border-[#673de6]/40"
                 }`}
               >
-                <User className="h-3.5 w-3.5 shrink-0 text-[#673de6]" />
-                <span>Meera Nair • user_315</span>
+                <span className="inline-flex items-center gap-1">
+                  <User className="h-3.5 w-3.5 shrink-0 text-[#673de6]" />
+                  <span>Meera Nair (user_315)</span>
+                </span>
+                <span className="mt-0.5 font-mono text-[11px] font-normal text-text-secondary break-all">
+                  vinayakumarkulageri@gmail.com
+                </span>
               </button>
             </div>
           </div>
@@ -246,7 +268,7 @@ export function DemoLoginStep({
                     required
                     value={customerEmail}
                     onChange={(e) => setCustomerEmail(e.target.value)}
-                    placeholder="you@example.com"
+                    placeholder="you@gmail.com"
                     className="min-h-11 w-full min-w-0 bg-transparent text-base text-text-primary placeholder:text-text-secondary/60 focus:outline-none md:min-h-9 md:text-sm"
                   />
                 </div>
@@ -255,11 +277,10 @@ export function DemoLoginStep({
 
             <button
               type="submit"
-              className="mt-2 inline-flex min-h-12 w-full items-center justify-between gap-2 rounded-2xl bg-[#673de6] px-5 text-sm font-semibold text-white shadow-[0_8px_24px_rgba(103,61,230,0.35)] transition-colors hover:bg-[#5025d1] focus-visible:ring-2 focus-visible:ring-[#673de6] focus-visible:outline-none"
+              disabled={isLoading}
+              className="mt-2 inline-flex min-h-12 w-full items-center justify-between gap-2 rounded-2xl bg-[#673de6] px-5 text-sm font-semibold text-white shadow-[0_8px_24px_rgba(103,61,230,0.35)] transition-colors hover:bg-[#5025d1] focus-visible:ring-2 focus-visible:ring-[#673de6] focus-visible:outline-none disabled:opacity-50"
             >
-              <span>
-                Continue as {customerName.trim() || "Customer"} ({selectedUserId})
-              </span>
+              <span>{isLoading ? "Saving profile..." : "Continue to Privacy & Terms"}</span>
               <ArrowRight className="h-4 w-4 shrink-0" />
             </button>
           </form>

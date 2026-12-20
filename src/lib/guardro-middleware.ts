@@ -301,7 +301,7 @@ function createInitialDemoStore(): DemoStoreState {
       {
         id: "user_402",
         fullName: "Ananya Kulkarni",
-        email: "ananya.kulkarni@example.in",
+        email: "vinayss8147@gmail.com",
         phone: "+91 99999 12402",
         address: "42 Indiranagar 2nd Stage, Bengaluru, KA 560038",
         retentionExpiresAt: plus180,
@@ -314,7 +314,7 @@ function createInitialDemoStore(): DemoStoreState {
       {
         id: "user_108",
         fullName: "Rohan Verma",
-        email: "rohan.verma@example.in",
+        email: "ramogh38@gmail.com",
         phone: "+91 99999 12108",
         address: "14 Koramangala 4th Block, Bengaluru, KA 560034",
         retentionExpiresAt: plus180,
@@ -327,7 +327,7 @@ function createInitialDemoStore(): DemoStoreState {
       {
         id: "user_315",
         fullName: "Meera Nair",
-        email: "meera.nair@example.in",
+        email: "vinayakumarkulageri@gmail.com",
         phone: "+91 99999 12315",
         address: "88 Jayanagar 3rd Block, Bengaluru, KA 560011",
         retentionExpiresAt: minus1,
