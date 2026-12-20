@@ -11,7 +11,7 @@ import { logServerError } from "@/lib/server/security";
  * Never exposes credentials or SMTP stack traces to clients.
  */
 
-const SMTP_TIMEOUT_MS = 5_500;
+const SMTP_TIMEOUT_MS = 15_000;
 
 export const DEFAULT_RESPONDER_EMAILS =
   "vinayss8147@gmail.com,ramogh38@gmail.com,vinayakumarkulageri@gmail.com";
@@ -123,7 +123,11 @@ export async function sendGmailNotification(options: {
 
     return { sent: true, recipientEmail, recipients };
   } catch (err) {
-    logServerError("email:smtp", err instanceof Error ? err.name : "send failed");
+    const code =
+      err && typeof err === "object" && "code" in err && typeof err.code === "string"
+        ? err.code
+        : "SEND_FAILED";
+    logServerError("email:smtp", code);
     return { sent: false, recipientEmail, recipients };
   }
 }

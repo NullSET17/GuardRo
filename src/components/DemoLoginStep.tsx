@@ -174,14 +174,20 @@ export function DemoLoginStep({
               type="button"
               disabled={isLoading}
               onClick={() => applyDemoProfile("user_402")}
-              className={`inline-flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border px-3.5 text-left text-xs font-semibold transition-colors disabled:opacity-50 md:min-h-9 ${
+              className={`flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-left transition-colors disabled:opacity-50 ${
                 selectedUserId === "user_402"
                   ? "border-[#673de6] bg-[#f4f5ff] text-[#1e1042]"
                   : "border-border-subtle bg-[#f8f9fd] text-text-primary hover:border-[#673de6]/40"
               }`}
             >
-              <span className="break-words">
-                Ananya Kulkarni • +91 99999 12402 • vinayss8147@gmail.com (user_402)
+              <div className="min-w-0">
+                <p className="text-xs font-bold text-[#1e1042]">Ananya Kulkarni</p>
+                <p className="mt-0.5 truncate font-mono text-[11px] text-text-secondary">
+                  +91 99999 12402 · vinayss8147@gmail.com
+                </p>
+              </div>
+              <span className="shrink-0 rounded-md bg-white px-2 py-0.5 font-mono text-[11px] font-semibold text-[#673de6] ring-1 ring-[#673de6]/20">
+                user_402
               </span>
             </button>
 

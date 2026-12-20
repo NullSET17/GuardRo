@@ -34,8 +34,8 @@ import {
  * Stage Demo Fallback stays in the page hooks; this module does not import mock data.
  */
 
-/** Client-side cap. Sits above the server Gemini limit (9000ms) and its deterministic fallback. */
-const DEFAULT_TIMEOUT_MS = 9_500;
+/** Client-side cap. Sits above server Gemini (<= 9000ms) + Gmail SMTP handshake latency. */
+const DEFAULT_TIMEOUT_MS = 18_000;
 
 const FALLBACK_DISCLAIMERS: MandatoryDisclaimers = MANDATORY_DISCLAIMERS;
 

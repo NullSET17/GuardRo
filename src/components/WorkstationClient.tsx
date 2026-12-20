@@ -108,6 +108,8 @@ export function WorkstationClient() {
   };
 
   const upsertUserProfile = async (profile: DemoLoginProfile): Promise<string> => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 2_500);
     try {
       const res = await fetch("/api/users/upsert", {
         method: "POST",
@@ -118,6 +120,7 @@ export function WorkstationClient() {
           phone: profile.customerPhone,
           email: profile.customerEmail,
         }),
+        signal: controller.signal,
       });
       if (res.ok) {
         const json = (await res.json()) as { success?: boolean; data?: { user?: { id?: string } } };
@@ -126,7 +129,9 @@ export function WorkstationClient() {
         }
       }
     } catch {
-      // Stage Demo Fallback: continue cleanly offline.
+      // Stage Demo Fallback: continue cleanly without blocking navigation.
+    } finally {
+      clearTimeout(timer);
     }
     return profile.userId;
   };
@@ -135,13 +140,33 @@ export function WorkstationClient() {
     void upsertUserProfile(profile);
   };
 
-  const handleDemoLogin = async (profile: DemoLoginProfile) => {
-    setIsLoading(true);
-    const resolvedId = await upsertUserProfile(profile);
-    setIsLoading(false);
-    handleSelectUser(profile.userId, { ...profile, resolvedApiUserId: resolvedId });
+  const handleDemoLogin = (profile: DemoLoginProfile) => {
+    // Advance immediately so login never hangs on slow Supabase/network calls;
+    // persist to /api/users/upsert in the background and update apiUserId if a new ID is returned.
+    handleSelectUser(profile.userId, { ...profile, resolvedApiUserId: profile.userId });
     setActiveTab("home");
     setStep(2);
+
+    void upsertUserProfile(profile).then((resolvedId) => {
+      if (resolvedId && resolvedId !== profile.userId) {
+        setApiUserId(resolvedId);
+        if (typeof window !== "undefined") {
+          try {
+            window.sessionStorage.setItem(
+              PROFILE_STORAGE_KEY,
+              JSON.stringify({
+                userId: resolvedId,
+                customerName: profile.customerName,
+                customerPhone: profile.customerPhone,
+                customerEmail: profile.customerEmail,
+              }),
+            );
+          } catch {
+            // Ignore storage quota errors.
+          }
+        }
+      }
+    });
   };
 
   const handleQuickOrder = (product: Product) => {
@@ -321,7 +346,7 @@ export function WorkstationClient() {
         isLoading={isLoading}
         onToggleLanguage={setLanguage}
         onSyncPreset={handleSyncPreset}
-        onContinue={(profile) => void handleDemoLogin(profile)}
+        onContinue={handleDemoLogin}
       />
     );
   }
