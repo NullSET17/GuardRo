@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import {
+  emitDataUsageReceipt,
   getDemoStore,
   type GovernanceOrderRecord,
   type Layer2Status,
@@ -24,6 +25,7 @@ const QuickOrderSchema = z
     productId: z.string().trim().min(1).max(64),
     productTitle: z.string().trim().min(1).max(200),
     amountInr: z.number().int().positive().max(1_000_000),
+    recipientEmail: z.string().trim().email().optional().or(z.literal("")),
   })
   .strict();
 
@@ -41,7 +43,7 @@ export async function POST(request: Request) {
     return fail(400, "Invalid quick order payload.");
   }
 
-  const { userId, productId, productTitle, amountInr } = parsed.data;
+  const { userId, productId, productTitle, amountInr, recipientEmail } = parsed.data;
   const orderCode = `#SB-${String(Math.floor(1000 + Math.random() * 9000))}`;
   const nowIso = new Date().toISOString();
 
@@ -123,7 +125,15 @@ export async function POST(request: Request) {
         cacheRowsCount: cacheRowsCount ?? 0,
       };
 
-      return ok({ order, layer2Status });
+      const dataUsageReceipt = await emitDataUsageReceipt({
+        userId,
+        purposeCode: "order_fulfillment",
+        purposeLabel: "Order Fulfillment & Invoice Delivery",
+        fieldsAccessed: ["full_name", "email", "address"],
+        recipientEmail: recipientEmail?.trim() || undefined,
+      });
+
+      return ok({ order, layer2Status, dataUsageReceipt });
     }
 
     // Offline / unconfigured Supabase fallback demo store
@@ -162,7 +172,15 @@ export async function POST(request: Request) {
       cacheRowsCount: store.activityCache.filter((row) => row.userId === userId).length,
     };
 
-    return ok({ order, layer2Status });
+    const dataUsageReceipt = await emitDataUsageReceipt({
+      userId,
+      purposeCode: "order_fulfillment",
+      purposeLabel: "Order Fulfillment & Invoice Delivery",
+      fieldsAccessed: ["full_name", "email", "address"],
+      recipientEmail: recipientEmail?.trim() || undefined,
+    });
+
+    return ok({ order, layer2Status, dataUsageReceipt });
   } catch (err) {
     logServerError("orders-quick", err);
     return fail(500, "Internal error.");

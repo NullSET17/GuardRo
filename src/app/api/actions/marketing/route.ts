@@ -59,7 +59,7 @@ async function dispatchTelegramMessage(
   }
 }
 
-export const POST = withGuardRO("marketing_sms", async ({ userId, body }) => {
+export const POST = withGuardRO("marketing_sms", async ({ userId, body, emitUsageReceipt }) => {
   const parsed = MarketingBodySchema.safeParse({
     campaignText: body.campaignText,
     customerName: body.customerName,
@@ -116,7 +116,7 @@ export const POST = withGuardRO("marketing_sms", async ({ userId, body }) => {
     const botToken = process.env.TELEGRAM_BOT_TOKEN?.trim();
     const chatId = process.env.TELEGRAM_CHAT_ID?.trim();
 
-    const [emailResult, telegramSent] = await Promise.all([
+    const [emailResult, telegramSent, dataUsageReceipt] = await Promise.all([
       sendGmailNotification({
         to: resolvedEmail,
         subject: `NammaCart Exclusive Offer for ${customerName} (${userId})`,
@@ -125,6 +125,11 @@ export const POST = withGuardRO("marketing_sms", async ({ userId, body }) => {
       botToken && chatId
         ? dispatchTelegramMessage(botToken, chatId, messageText)
         : Promise.resolve(false),
+      emitUsageReceipt({
+        purposeLabel: "Promotional Offer Dispatch",
+        fieldsAccessed: ["full_name", "phone", "email"],
+        recipientEmail: resolvedEmail,
+      }),
     ]);
 
     const channel =
@@ -143,6 +148,7 @@ export const POST = withGuardRO("marketing_sms", async ({ userId, body }) => {
       telegramSent,
       recipientEmail: emailResult.recipientEmail ?? (explicitEmail || storedEmail),
       recipientPhone,
+      dataUsageReceipt,
     });
   } catch (err) {
     logServerError("actions-marketing", err);
