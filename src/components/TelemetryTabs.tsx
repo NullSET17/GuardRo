@@ -256,3 +256,4 @@ export function TelemetryTabs({ snapshot }: TelemetryTabsProps) {
     </section>
   );
 }
+

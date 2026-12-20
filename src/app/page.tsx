@@ -7,3 +7,4 @@ import { WorkstationClient } from "@/components/WorkstationClient";
 export default function WorkstationPage() {
   return <WorkstationClient />;
 }
+

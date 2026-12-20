@@ -54,3 +54,4 @@ export async function sendGmailNotification(options: {
     return { sent: false, recipientEmail: targetEmail };
   }
 }
+

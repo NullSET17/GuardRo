@@ -10,3 +10,4 @@ export const metadata: Metadata = { title: "Incidents Console" };
 export default function IncidentsPage() {
   return <IncidentsClient />;
 }
+

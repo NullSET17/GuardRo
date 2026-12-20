@@ -199,3 +199,4 @@ values
     '{"orderCode":"#SB-904","productTitle":"Brass Diya Set","amountInr":799,"bucket":"user-artifacts","objectPath":"user_402/session-analytics.json"}'::jsonb
   )
 on conflict (id) do nothing;
+

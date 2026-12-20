@@ -422,3 +422,4 @@ export interface BreachSimulateResult {
 }
 
 export type BreachSimulateResponse = ApiResponse<BreachSimulateResult>;
+

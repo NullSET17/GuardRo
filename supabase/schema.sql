@@ -157,3 +157,4 @@ create policy "service_role_all_breach_incidents"
 drop policy if exists "service_role_all_activity_cache" on public.activity_cache;
 create policy "service_role_all_activity_cache"
   on public.activity_cache for all to service_role using (true) with check (true);
+
