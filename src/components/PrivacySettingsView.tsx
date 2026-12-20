@@ -8,6 +8,7 @@ import {
   Download,
   Languages,
   Send,
+  Share2,
   ShieldAlert,
   ShieldCheck,
   Square,
@@ -25,6 +26,17 @@ import type { GovernanceSnapshot, PurposeKey } from "@/types/domain";
 import { TelemetryTabs } from "./TelemetryTabs";
 import type { Language } from "./TopBar";
 
+export interface ThirdPartyShareReceipt {
+  transferId: string;
+  partnerName: string;
+  thirdPartyEmail: string;
+  userNotifiedEmail: string;
+  sharedFields: string[];
+  partnerEmailSent: boolean;
+  userEmailSent: boolean;
+  timestamp: string;
+}
+
 interface PrivacySettingsViewProps {
   snapshot: GovernanceSnapshot;
   language: Language;
@@ -34,6 +46,8 @@ interface PrivacySettingsViewProps {
   onTestMarketing: () => void;
   onSimulateRetention: () => void;
   onExecuteErasure: () => void;
+  onSimulateThirdPartyShare: () => void;
+  lastThirdPartyShare: ThirdPartyShareReceipt | null;
 }
 
 const DISPLAY_TITLES: Record<PurposeKey, Record<Language, string>> = {
@@ -63,6 +77,8 @@ export function PrivacySettingsView({
   onTestMarketing,
   onSimulateRetention,
   onExecuteErasure,
+  onSimulateThirdPartyShare,
+  lastThirdPartyShare,
 }: PrivacySettingsViewProps) {
   const [auditOpen, setAuditOpen] = useState(false);
   const [isMac, setIsMac] = useState(false);
@@ -321,7 +337,31 @@ export function PrivacySettingsView({
             <Download className="h-4 w-4 shrink-0" />
             <span>Download Erasure Certificate</span>
           </button>
+          <button
+            type="button"
+            disabled={isLoading}
+            onClick={onSimulateThirdPartyShare}
+            className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-accent-warning/40 bg-accent-warning-bg px-4 text-sm font-semibold text-[#92400e] hover:bg-accent-warning/20 disabled:opacity-50 md:min-h-9"
+          >
+            <Share2 className="h-4 w-4 shrink-0" />
+            <span>Third-Party Data Share Demo</span>
+          </button>
         </div>
+
+        {lastThirdPartyShare && (
+          <div className="mt-2 rounded-xl border border-accent-warning/40 bg-accent-warning-bg/70 p-3.5 text-xs text-text-primary">
+            <p className="font-mono font-bold text-[#92400e]">
+              TRANSFER {lastThirdPartyShare.transferId} · {lastThirdPartyShare.partnerName}
+            </p>
+            <p className="mt-1 break-words">
+              Shared fields: <span className="font-mono font-semibold">{lastThirdPartyShare.sharedFields.join(", ")}</span> → Partner inbox:{" "}
+              <span className="font-mono">{lastThirdPartyShare.thirdPartyEmail}</span> (
+              {lastThirdPartyShare.partnerEmailSent ? "Gmail sent" : "simulated"}) · User breach alert:{" "}
+              <span className="font-mono">{lastThirdPartyShare.userNotifiedEmail}</span> (
+              {lastThirdPartyShare.userEmailSent ? "Gmail sent" : "simulated"}).
+            </p>
+          </div>
+        )}
       </section>
 
       {/* Section 3: Collapsible Audit Hash Chain & 2-Layer Storage Proof */}

@@ -19,7 +19,7 @@ import {
 import { ShopNavbar, type ShopTab } from "./ShopNavbar";
 import { ShopHomeView } from "./ShopHomeView";
 import { ShopOrdersView } from "./ShopOrdersView";
-import { PrivacySettingsView } from "./PrivacySettingsView";
+import { PrivacySettingsView, type ThirdPartyShareReceipt } from "./PrivacySettingsView";
 import { EmptyStatePanel, ErrorStatePanel, SkeletonLoadingPanel } from "./UiStateViews";
 import type { Language } from "./TopBar";
 
@@ -60,6 +60,9 @@ export function WorkstationClient() {
   const [snapshot, setSnapshot] = useState<GovernanceSnapshot | null>(DEMO_SAMPLES[0].snapshot);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [lastThirdPartyShare, setLastThirdPartyShare] = useState<ThirdPartyShareReceipt | null>(
+    null,
+  );
 
   const uiState = resolveUiState({ isLoading, error, hasData: snapshot !== null });
 
@@ -339,6 +342,36 @@ export function WorkstationClient() {
     toast.success("2-Layer Erasure complete — PII anonymized, orders preserved");
   };
 
+  const handleSimulateThirdPartyShare = async () => {
+    if (isLoading) return;
+    setIsLoading(true);
+    try {
+      const res = await fetch("/api/actions/third-party-share", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          userId: apiUserId,
+          customerName,
+          customerEmail,
+          customerPhone,
+        }),
+      });
+      const json = (await res.json()) as { success?: boolean; data?: ThirdPartyShareReceipt; error?: string };
+      if (res.ok && json.success && json.data) {
+        setLastThirdPartyShare(json.data);
+        toast.warning(
+          `Third-party share (${json.data.transferId}): sent to ${json.data.thirdPartyEmail} & notified ${json.data.userNotifiedEmail} of exposed fields (${json.data.sharedFields.join(", ")})`,
+        );
+      } else {
+        toast.error(json.error ?? "Third-party share simulation failed.");
+      }
+    } catch {
+      toast.error("Unable to reach third-party share endpoint.");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   if (step === 1) {
     return (
       <DemoLoginStep
@@ -426,6 +459,8 @@ export function WorkstationClient() {
                 onTestMarketing={() => void handleTestMarketingSms()}
                 onSimulateRetention={handleSimulateRetention}
                 onExecuteErasure={handleEraseData}
+                onSimulateThirdPartyShare={() => void handleSimulateThirdPartyShare()}
+                lastThirdPartyShare={lastThirdPartyShare}
               />
             )}
           </>
