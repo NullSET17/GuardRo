@@ -3,7 +3,11 @@ import { z } from "zod";
 import { detectBulkReadAnomaly, getDemoStore, type BreachAttackType } from "@/lib/guardro-middleware";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { GEMINI_MODEL, stripMarkdownFences } from "@/lib/server/ai";
-import { sendGmailNotification } from "@/lib/server/email";
+import {
+  getResponderAlertEmails,
+  normalizeEmailList,
+  sendGmailNotification,
+} from "@/lib/server/email";
 import { fail, getClientIp, logServerError, ok } from "@/lib/server/security";
 import { getSupabaseAdmin } from "@/lib/server/supabase";
 
@@ -345,8 +349,8 @@ export async function POST(request: Request) {
       createdAt,
     };
 
-    let resolvedEmail = recipientEmail?.trim() || "";
-    if (!resolvedEmail) {
+    let affectedCustomerEmail = recipientEmail?.trim() || "";
+    if (!affectedCustomerEmail) {
       if (db) {
         const { data: userRow } = await db
           .from("users")
@@ -354,18 +358,24 @@ export async function POST(request: Request) {
           .eq("id", scope.targetUserId)
           .maybeSingle();
         if (userRow && userRow.erased_at === null && typeof userRow.email === "string") {
-          resolvedEmail = userRow.email.trim();
+          affectedCustomerEmail = userRow.email.trim();
         }
       } else {
         const demoUser = getDemoStore().users.get(scope.targetUserId);
         if (demoUser && !demoUser.erasedAt && demoUser.email) {
-          resolvedEmail = demoUser.email.trim();
+          affectedCustomerEmail = demoUser.email.trim();
         }
       }
     }
 
+    const responderEmails = getResponderAlertEmails();
+    const allAlertRecipients = normalizeEmailList([
+      ...responderEmails,
+      ...(affectedCustomerEmail ? [affectedCustomerEmail] : []),
+    ]);
+
     const emailResult = await sendGmailNotification({
-      to: resolvedEmail || undefined,
+      to: allAlertRecipients,
       subject: `NammaCart Security Alert (${incidentCode}) — Immediate Review Recommended`,
       text: `${drafts.userPlainAlert}\n\n---\n${drafts.regulatorReportDraft}`,
     });
@@ -376,6 +386,7 @@ export async function POST(request: Request) {
       aiSource,
       emailSent: emailResult.sent,
       recipientEmail: emailResult.recipientEmail,
+      recipients: emailResult.recipients,
     });
   } catch (err) {
     logServerError("breach-simulate", err);

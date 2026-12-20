@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { getDemoStore, maskPhone, withGuardRO } from "@/lib/guardro-middleware";
-import { sendGmailNotification } from "@/lib/server/email";
+import { getResponderAlertEmails, sendGmailNotification } from "@/lib/server/email";
 import { fail, logServerError, ok } from "@/lib/server/security";
 import { getSupabaseAdmin } from "@/lib/server/supabase";
 
@@ -107,7 +107,8 @@ export const POST = withGuardRO("marketing_sms", async ({ userId, body }) => {
 
     const recipientPhone = maskPhone(rawPhone) ?? "masked";
     const explicitEmail = parsed.data.recipientEmail?.trim() || "";
-    const resolvedEmail = explicitEmail || storedEmail || undefined;
+    const fallbackResponderEmail = getResponderAlertEmails()[0] ?? null;
+    const resolvedEmail = explicitEmail || storedEmail || fallbackResponderEmail || undefined;
     const messageText =
       parsed.data.campaignText ??
       `NammaCart Exclusive Offer for ${customerName} (${userId}): Flat 20% OFF on Handloom Kurtas! (Sent via GuardRO Approved Marketing Channel)`;
